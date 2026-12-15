@@ -1,7 +1,8 @@
 /* =========================================================
    闪光宝贝 · SHINING BABIES — battle-data.js
-   Story Mode Chapters, Religious Lore Stages, Enemy Boss/Minion Units,
-   Card Battle Skills & Player Holy Skills
+   Story Mode Chapters (4 Stages per Chapter, Stage 4 = BOSS),
+   Progressive Matchup Formats (1v1 -> 2v1 -> 2v2 -> 3v3),
+   Enemy Units, 24 Card Skills (ATK / HEAL / DEF Shield) & Holy Skills
    ========================================================= */
 
 /* ---------------- elements（星相） ---------------- */
@@ -13,8 +14,8 @@ const ELEMENTS = {
 };
 
 const COUNTERS = { light: 'shadow', shadow: 'flame', flame: 'frost', frost: 'light' };
-const COUNTER_MUL = 1.35;
-const WEAK_MUL = 0.85;
+const COUNTER_MUL = 1.32;
+const WEAK_MUL = 0.88;
 
 function elementEffect(atkEl, defEl) {
   if (COUNTERS[atkEl] === defEl) return COUNTER_MUL;
@@ -22,32 +23,48 @@ function elementEffect(atkEl, defEl) {
   return 1;
 }
 
-/* ---------------- card → element ---------------- */
+/* ---------------- card -> element (all 24 cards) ---------------- */
 const CARD_ELEMENT = {
-  n_xiaoman: 'light',
-  n_shuyu: 'shadow',
-  r_yingxue: 'frost',
-  r_mint: 'frost',
-  r_neon: 'shadow',
-  sr_shuangyue: 'frost',
-  sr_diemeng: 'shadow',
-  sr_yuqin: 'light',
+  // 少女 12
+  n_xiaoman:   'light',
+  n_shuyu:     'shadow',
+  r_yingxue:   'frost',
+  r_mint:      'frost',
+  r_neon:      'shadow',
+  sr_shuangyue:'frost',
+  sr_diemeng:  'shadow',
+  sr_yuqin:    'light',
   ssr_xinglan: 'light',
   ssr_jiguang: 'frost',
-  ssr_feiyan: 'flame',
+  ssr_feiyan:  'flame',
   ur_guanghui: 'light',
+  // 男角色 4
+  r_boy_qiyue:     'light',
+  r_boy_yuchen:    'shadow',
+  sr_boy_linfeng:  'frost',
+  ssr_boy_xuanyang:'flame',
+  // 宠物 4
+  pet_starfox:     'flame',
+  pet_mochi:       'light',
+  pet_shellturtle: 'frost',
+  sr_pet_kirin:    'light',
+  // 怪物 4
+  mon_slime:       'frost',
+  mon_golem:       'shadow',
+  sr_mon_drake:    'flame',
+  ssr_mon_aster:   'light',
 };
 
 /* ---------------- battle balance ---------------- */
 const BATTLE = {
-  playerBaseHp: 120,
+  playerBaseHp: 130,
   energyMax: 100,
-  energyStart: 25,
-  energyPerCard: 14,
-  maxTeamSize: 5,
+  energyStart: 30,
+  energyPerCard: 15,
+  maxTeamSize: 3,
 };
 
-/* ---------------- player active skills（玩家右侧可释放技能） ---------------- */
+/* ---------------- player active skills ---------------- */
 const PLAYER_SKILLS = [
   {
     id: 'holy_smite',
@@ -56,7 +73,7 @@ const PLAYER_SKILLS = [
     cost: 40,
     icon: 'bolt',
     type: 'aoe',
-    power: 34,
+    power: 36,
     desc: '降下圣殿裁决之光，对全体存活敌人造成星辉伤害。',
   },
   {
@@ -66,8 +83,8 @@ const PLAYER_SKILLS = [
     cost: 35,
     icon: 'heart',
     type: 'heal',
-    healPct: 0.28,
-    desc: '吟唱祈福祷言，立即回复玩家 28% 整体生命值。',
+    healPct: 0.30,
+    desc: '吟唱祈福祷言，立即回复玩家 30% 整体生命值。',
   },
   {
     id: 'divine_radiance',
@@ -76,29 +93,48 @@ const PLAYER_SKILLS = [
     cost: 75,
     icon: 'spark',
     type: 'super',
-    power: 62,
+    power: 68,
     buffPct: 0.25,
     desc: '召唤神域极光轰击全体敌人，并使本回合友方伤害提升 25%。',
   },
 ];
 
-/* ---------------- card battle skills（己方卡牌飞出释放技能） ---------------- */
+/* ---------------- card battle skills (all 24 cards) ---------------- */
 const CARD_SKILLS = {
-  n_xiaoman:   { name: '暖灯祈愿', type: 'healStrike', heal: 8,  mul: 1.0,  desc: '挥洒微光打击敌人，并为全队回复生命。' },
-  n_shuyu:     { name: '静谧圣言', type: 'strike',     energy: 8, mul: 1.05, desc: '以圣典符文冲击敌阵，额外凝聚圣能。' },
-  r_yingxue:   { name: '落樱净界', type: 'strike',     mul: 1.12, desc: '唤起樱风扫过棋盘，净化敌方魔灵。' },
-  r_mint:      { name: '清泉洗礼', type: 'healStrike', heal: 10, mul: 1.05, desc: '清澈圣水激荡打击，并滋润己方生命。' },
-  r_neon:      { name: '光纹脉冲', type: 'pierce',     mul: 1.18, desc: '高速脉冲直击敌方核心。' },
-  sr_shuangyue:{ name: '霜月咏叹', type: 'aoe',        mul: 0.78, desc: '释放冰月寒潮，波及全体敌方单位。' },
-  sr_diemeng:  { name: '幻蝶祝福', type: 'healStrike', heal: 16, mul: 1.12, desc: '蝶影穿行棋盘打击敌人，并回复较多生命。' },
-  sr_yuqin:    { name: '天音共鸣', type: 'strike',     energy: 14, mul: 1.18, desc: '古琴圣音震荡全场，大幅回复玩家圣能。' },
-  ssr_xinglan: { name: '星海圣歌', type: 'aoe',        mul: 0.92, desc: '群星坠落棋盘，对全体敌人造成高额星光伤害。' },
-  ssr_jiguang: { name: '极光神舞', type: 'double',     mul: 0.72, desc: '极光化作双段斩击，连续两次飞掠打击敌人。' },
-  ssr_feiyan:  { name: '业火审讯', type: 'pierce',     mul: 1.42, desc: '凤凰圣焰倾泻，对单体敌目标造成爆发重创。' },
-  ur_guanghui: { name: '万华圣临', type: 'superAoe',   heal: 18, mul: 1.05, desc: '神域光辉笼罩棋盘，横扫全体敌人并回复生命。' },
+  // 少女 12
+  n_xiaoman:   { name: '暖灯祈愿', type: 'healStrike', heal: 14, mul: 0.95, desc: '挥洒微光打击敌人，并为全队回复生命。' },
+  n_shuyu:     { name: '静谧圣言', type: 'strike',     energy: 10, mul: 1.05, desc: '以圣典符文冲击敌阵，额外凝聚圣能。' },
+  r_yingxue:   { name: '落樱净界', type: 'strike',     mul: 1.15, desc: '唤起樱风扫过棋盘，净化敌方魔灵。' },
+  r_mint:      { name: '清泉洗礼', type: 'healStrike', heal: 16, mul: 1.00, desc: '清澈圣水激荡打击，并滋润己方生命。' },
+  r_neon:      { name: '光纹脉冲', type: 'pierce',     mul: 1.20, desc: '高速脉冲直击敌方核心。' },
+  sr_shuangyue:{ name: '霜月咏叹', type: 'aoe',        mul: 0.85, desc: '释放冰月寒潮，波及全体敌方单位。' },
+  sr_diemeng:  { name: '幻蝶祝福', type: 'healStrike', heal: 26, mul: 1.08, desc: '蝶影穿行棋盘打击敌人，并回复较多生命。' },
+  sr_yuqin:    { name: '天音共鸣', type: 'healStrike', heal: 20, energy: 14, mul: 1.10, desc: '古琴圣音振荡全场，兼顾治疗与大量圣能补给。' },
+  ssr_xinglan: { name: '星海圣歌', type: 'superAoe',   heal: 28, mul: 0.92, desc: '群星坠落棋盘，群体伤害并治愈全队生命。' },
+  ssr_jiguang: { name: '极光神舞', type: 'double',     mul: 0.78, desc: '极光化作双段斩击，连续两次飞掠打击敌人。' },
+  ssr_feiyan:  { name: '业火审讯', type: 'pierce',     mul: 1.48, desc: '凤凰圣焰倾泻，对单体敌目标造成爆发重创。' },
+  ur_guanghui: { name: '万华圣临', type: 'superAoe',   heal: 34, mul: 1.04, desc: '神域光辉笼罩棋盘，横扫全体敌人并赋予高额治疗。' },
+
+  // 男角色 4
+  r_boy_qiyue:     { name: '星盾守护', type: 'shieldStrike', shield: 20, mul: 0.96, desc: '持盾冲锋打击敌人，并为全队提供星纹护盾。' },
+  r_boy_yuchen:    { name: '星晶弹幕', type: 'strike',       energy: 10, mul: 1.12, desc: '投射折射星晶光束，精准打击并额外回复圣能。' },
+  sr_boy_linfeng:  { name: '疾风二连', type: 'double',       mul: 0.68, desc: '化作青金残影，高速斩出两段疾风剑气。' },
+  ssr_boy_xuanyang:{ name: '圣盾壁垒', type: 'shieldStrike', shield: 52, mul: 1.05, desc: '举起黄金巨盾震击敌人，并铸就巨额圣盾护佑全队。' },
+
+  // 宠物 4
+  pet_starfox:     { name: '星尾扑击', type: 'strike',       mul: 1.16, desc: '敏捷跃起扑击敌阵，造成灵巧单体伤害。' },
+  pet_mochi:       { name: '云团呼噜', type: 'healStrike',   heal: 18, mul: 0.94, desc: '带着蓬松云气轻撞敌人，同时温柔回复全队生命。' },
+  pet_shellturtle: { name: '琉璃龟甲', type: 'shieldStrike', shield: 22, mul: 0.92, desc: '凝结晶莹琉璃护盾，有效抵御敌方反击。' },
+  sr_pet_kirin:    { name: '祥云护佑', type: 'shieldStrike', shield: 34, heal: 12, mul: 1.02, desc: '祥瑞光环同时提供护盾与轻量回血。' },
+
+  // 怪物 4
+  mon_slime:       { name: '凝胶缓冲', type: 'shieldStrike', shield: 19, mul: 0.92, desc: '软弹身躯冲撞敌人并凝结缓冲粘液盾。' },
+  mon_golem:       { name: '岩盾重砸', type: 'shieldStrike', shield: 24, mul: 0.98, desc: '石拳重击目标并激活符文岩甲护盾。' },
+  sr_mon_drake:    { name: '晶焰吐息', type: 'aoe',          mul: 0.86, desc: '喷吐绯红晶焰，对敌方全体造成灼烧打击。' },
+  ssr_mon_aster:   { name: '星环铁壁', type: 'shieldStrike', shield: 56, mul: 1.02, isAoe: true, desc: '召唤星环震荡全体敌人，并展开超厚星环护盾。' },
 };
 
-/* ---------------- religious enemy units（小妖怪 & 主BOSS） ---------------- */
+/* ---------------- religious enemy units ---------------- */
 function enemyPortraitSvg(u) {
   const isBoss = !!u.isBoss;
   const c1 = u.color || '#c9a6ff';
@@ -219,6 +255,11 @@ const ENEMY_UNITS = {
     el: 'flame', motif: 'candle', color: '#ff8a6b', color2: '#ffd166', bg: '#261028',
     skillName: '灰烬烛火',
   },
+  candle_elder: {
+    id: 'candle_elder', name: '炽烛灵长', title: '回廊精英', isBoss: false,
+    el: 'flame', motif: 'candle', color: '#ff5f87', color2: '#fff0b3', bg: '#30102d',
+    skillName: '炽炎烛礼',
+  },
   bell_wisp: {
     id: 'bell_wisp', name: '钟楼音魅', title: '回廊小妖', isBoss: false,
     el: 'shadow', motif: 'bell', color: '#b894ff', color2: '#7df9ff', bg: '#160d33',
@@ -282,7 +323,7 @@ Object.values(ENEMY_UNITS).forEach((u) => {
   u.img = enemyPortraitSvg(u);
 });
 
-/* ---------------- 故事模式章节与宗教背景关卡 ---------------- */
+/* ---------------- 故事模式章节与圆形路径关卡 ---------------- */
 const CHAPTERS = [
   {
     id: 'ch1',
@@ -291,69 +332,65 @@ const CHAPTERS = [
     name: '晨钟圣殿',
     sub: 'SANCTUARY OF DAWN',
     religionTag: '圣光教廷 · 晨祷秘境',
-    desc: '曾响彻大地的晨祷金钟已然蒙尘，虚假的烛火在石廊间摇曳。点亮圣坛第一缕星辉，驱散盘踞于礼拜堂的迷失妖灵。',
+    desc: '第 Ⅰ 章共 4 关 · 阵型从 1v1 逐步过渡到 3v3，第 4 关迎战守钟堕落圣徒 BOSS。',
     color: '#ffd166',
     stages: [
       {
-        id: 'c1_s1', chapterId: 'ch1', num: '1-1', name: '灰烬圣阶', rank: '朝圣初阶',
-        lore: '朝圣者踏入圣殿前必经九十九级白石圣阶，传说凡心存杂念者，皆会在此遇见伪光化作的烛火精怪。',
+        id: 'c1_s1', chapterId: 'ch1', num: '1-1', name: '灰烬圣阶', rank: '1v1 初试',
+        allySlots: 1, format: '1v1',
+        lore: '朝圣者踏入圣殿前的白石圣阶，只需派出 1 位主力即可驱散初遇的伪光烛灵。',
         enemies: [
-          { unit: 'candle_imp', hp: 240, atk: 14 },
+          { unit: 'candle_imp', hp: 165, atk: 12 },
         ],
         dialogues: [
-          { side: 'enemy', speaker: '伪光烛灵', title: '圣堂小妖', text: '“嘻嘻……迷途的信徒，这盏虚假的烛光，可比你的星火温暖得多呀？”' },
-          { side: 'player', speaker: '星光司祭（你）', title: '流光传承者', text: '“圣典有言，凡借神名摇曳的幻火，终将在晨曦下熄灭。”' },
-          { side: 'enemy', speaker: '伪光烛灵', title: '圣堂小妖', text: '“那就试着用你的闪光宝贝，吹熄我这第一簇灰烬之火吧！”' },
+          { side: 'enemy', speaker: '伪光烛灵', title: '圣堂小妖', text: '“嘻嘻……迷途的信徒，敢孤身一人踏上这级白石圣阶吗？”' },
+          { side: 'player', speaker: '星光司祭（你）', title: '流光传承者', text: '“第一战，只需一位伙伴便足以吹熄你这簇虚假的灰烬之火！”' },
         ],
         reward: { gems: 70, starlight: 45 },
         firstBonus: { tickets: 1 },
       },
       {
-        id: 'c1_s2', chapterId: 'ch1', num: '1-2', name: '彩窗回廊', rank: '礼拜堂',
-        lore: '彩色玻璃窗描绘着古神降临星光的圣迹，如今夜色渗入回廊，三只游荡的烛火小妖占据了圣歌长椅。',
+        id: 'c1_s2', chapterId: 'ch1', num: '1-2', name: '彩窗回廊', rank: '2v1 协战',
+        allySlots: 2, format: '2v1',
+        lore: '彩色玻璃窗前的炽烛灵长比普通小妖更为强韧，可上阵 2 张卡牌协同迎战！',
         enemies: [
-          { unit: 'candle_imp', hp: 165, atk: 12 },
-          { unit: 'candle_imp', hp: 165, atk: 12 },
-          { unit: 'candle_imp', hp: 165, atk: 12 },
+          { unit: 'candle_elder', hp: 310, atk: 18 },
         ],
         dialogues: [
-          { side: 'player', speaker: '星光司祭（你）', title: '流光传承者', text: '“彩窗上的圣徽正在黯淡，它们把回廊里的祈祷声吞噬了。”' },
-          { side: 'enemy', speaker: '伪光烛灵群', title: '圣堂小妖', text: '“别唱什么圣歌啦！快融入我们的烛影舞步中吧！”' },
-          { side: 'player', speaker: '星光司祭（你）', title: '流光传承者', text: '“伙伴们，列阵！用最纯粹的流光，重映彩窗的圣辉！”' },
+          { side: 'enemy', speaker: '炽烛灵长', title: '回廊精英', text: '“单打独斗可穿不过回廊！我的炽炎烛礼会烧灼一切轻敌者！”' },
+          { side: 'player', speaker: '星光司祭（你）', title: '流光传承者', text: '“两位伙伴并肩上阵！用配合击破它的防御！”' },
         ],
         reward: { gems: 90, starlight: 60 },
         firstBonus: { tickets: 1 },
       },
       {
-        id: 'c1_s3', chapterId: 'ch1', num: '1-3', name: '钟楼祷告室', rank: '圣音秘室',
-        lore: '高耸钟楼是凡人与神明沟通的咽喉，被邪祟染指的音魅以哀鸣替代晨祷，扰乱了整座圣殿的秩序。',
+        id: 'c1_s3', chapterId: 'ch1', num: '1-3', name: '钟楼祷告室', rank: '2v2 对阵',
+        allySlots: 2, format: '2v2',
+        lore: '两只钟楼音魅成双出现，以哀鸣回响夹击旅人，派出双人阵型稳扎稳打。',
         enemies: [
-          { unit: 'bell_wisp', hp: 205, atk: 15 },
-          { unit: 'bell_wisp', hp: 205, atk: 15 },
-          { unit: 'bell_wisp', hp: 205, atk: 15 },
+          { unit: 'bell_wisp', hp: 210, atk: 14 },
+          { unit: 'bell_wisp', hp: 210, atk: 14 },
         ],
         dialogues: [
-          { side: 'enemy', speaker: '钟楼音魅', title: '回廊小妖', text: '“听啊，铜钟已哑，神明不再垂怜这座古老的石头牢笼了……”' },
-          { side: 'player', speaker: '星光司祭（你）', title: '流光传承者', text: '“只要还有一道星火未熄，晨钟就一定会再次被敲响！”' },
-          { side: 'enemy', speaker: '钟楼音魅', title: '回廊小妖', text: '“狂妄！让哀钟的回响撕碎你的祈祷吧！”' },
+          { side: 'enemy', speaker: '钟楼音魅', title: '回廊小妖', text: '“铜钟已哑，二重哀鸣将撕碎你的祈祷……”' },
+          { side: 'player', speaker: '星光司祭（你）', title: '流光传承者', text: '“两两对阵，只要还有星火未熄，晨钟就一定会再次敲响！”' },
         ],
         reward: { gems: 110, starlight: 75 },
         firstBonus: { tickets: 2 },
       },
       {
-        id: 'c1_s4', chapterId: 'ch1', num: '1-4', name: '晨钟主祭坛', rank: '章节终战 · BOSS',
+        id: 'c1_s4', chapterId: 'ch1', num: '1-4', name: '晨钟主祭坛', rank: '3v3 · BOSS',
         isBossStage: true,
-        lore: '圣殿最深处的主祭坛。昔日守钟圣徒阿撒托因怀疑信仰而堕落，如今率领两尊石像侍从镇守熄灭的圣火台。',
+        allySlots: 3, format: '3v3',
+        lore: '圣殿深处主祭坛！守钟圣徒阿撒托率领两尊石像侍从出战，开启 3v3 全员对决！',
         enemies: [
-          { unit: 'stone_acolyte', hp: 185, atk: 15 },
-          { unit: 'boss_bell_warden', hp: 420, atk: 24 },
-          { unit: 'stone_acolyte', hp: 185, atk: 15 },
+          { unit: 'stone_acolyte', hp: 185, atk: 14 },
+          { unit: 'boss_bell_warden', hp: 390, atk: 22 },
+          { unit: 'stone_acolyte', hp: 185, atk: 14 },
         ],
         dialogues: [
-          { side: 'enemy', speaker: '阿撒托', title: '守钟堕落圣徒 · BOSS', text: '“止步吧，年幼的朝圣者。我守望这口古钟百年，却从未等来神谕。”' },
-          { side: 'player', speaker: '星光司祭（你）', title: '流光传承者', text: '“神谕并非高悬天际的施舍，而是闪耀在每位并肩作战的宝贝心中。”' },
-          { side: 'enemy', speaker: '阿撒托', title: '守钟堕落圣徒 · BOSS', text: '“石像侍从，护卫祭坛！若你的光芒真能穿透长夜，便以此钟为证！”' },
-          { side: 'player', speaker: '星光司祭（你）', title: '流光传承者', text: '“接下这记圣光裁决吧，让晨钟重新响彻圣殿！”' },
+          { side: 'enemy', speaker: '阿撒托', title: '守钟堕落圣徒 · BOSS', text: '“止步吧，朝圣者。石像侍从，随我三阵齐列，试炼这束星光！”' },
+          { side: 'player', speaker: '星光司祭（你）', title: '流光传承者', text: '“三张主力全员出阵！接下这记圣光裁决，让晨钟重新响彻圣殿！”' },
         ],
         reward: { gems: 180, starlight: 110 },
         firstBonus: { tickets: 3 },
@@ -367,69 +404,67 @@ const CHAPTERS = [
     name: '晦月修道院',
     sub: 'ABBEY OF THE VEILED MOON',
     religionTag: '苦修秘教 · 晦月忏悔',
-    desc: '隐没于苍白雾海中的晦月修道院，曾是圣徒忏悔净心之地。如今月蚀教团倒悬圣徽，令整座修道院堕入无尽忏悔的幻梦。',
+    desc: '第 Ⅱ 章共 4 关 · 从 2v2 试炼推进至 3v3 满编，第 4 关迎战晦月大司祭塞勒涅 BOSS。',
     color: '#a78bfa',
     stages: [
       {
-        id: 'c2_s1', chapterId: 'ch2', num: '2-1', name: '忏悔石门', rank: '外院试炼',
-        lore: '修道院外门刻满赎罪箴言，唯有一株吸食愧疚之念成长的荆棘悔灵盘踞石门之前，审视每一位来访者的过往。',
+        id: 'c2_s1', chapterId: 'ch2', num: '2-1', name: '忏悔石门', rank: '2v2 外院',
+        allySlots: 2, format: '2v2',
+        lore: '修道院外门由两株荆棘悔灵把守，审视来访者的信念。',
         enemies: [
-          { unit: 'thorn_spirit', hp: 420, atk: 20 },
+          { unit: 'thorn_spirit', hp: 250, atk: 17 },
+          { unit: 'thorn_spirit', hp: 250, atk: 17 },
         ],
         dialogues: [
-          { side: 'enemy', speaker: '荆棘悔灵', title: '苦修小妖', text: '“跪下忏悔吧……你的心底难道没有一丝动摇与悔恨么？”' },
-          { side: 'player', speaker: '星光司祭（你）', title: '流光传承者', text: '“真正的虔诚不是沉溺于过去的阴影，而是带着伤痕继续发光。”' },
-          { side: 'enemy', speaker: '荆棘悔灵', title: '苦修小妖', text: '“那就以我的荆棘试炼你的信念！”' },
+          { side: 'enemy', speaker: '荆棘悔灵', title: '苦修小妖', text: '“双生荆棘已封锁石门，留下你的动摇与悔恨吧……”' },
+          { side: 'player', speaker: '星光司祭（你）', title: '流光传承者', text: '“带着伤痕继续发光，才是真正的虔诚！”' },
         ],
         reward: { gems: 130, starlight: 90 },
         firstBonus: { tickets: 1 },
       },
       {
-        id: 'c2_s2', chapterId: 'ch2', num: '2-2', name: '静默修道廊', rank: '苦修长廊',
-        lore: '戒律规定修道士须在此保持千年静默，如今三只荆棘妖灵缠绕廊柱，任何踏入者都会被拖入无声的苦修幻象。',
+        id: 'c2_s2', chapterId: 'ch2', num: '2-2', name: '静默修道廊', rank: '3v2 突破',
+        allySlots: 3, format: '3v2',
+        lore: '苦修长廊首次开放 3 人编队，集中火力迅速击穿两只精锐荆棘悔灵。',
         enemies: [
-          { unit: 'thorn_spirit', hp: 250, atk: 18 },
-          { unit: 'thorn_spirit', hp: 250, atk: 18 },
-          { unit: 'thorn_spirit', hp: 250, atk: 18 },
+          { unit: 'thorn_spirit', hp: 310, atk: 19 },
+          { unit: 'censor_crow', hp: 310, atk: 20 },
         ],
         dialogues: [
-          { side: 'player', speaker: '星光司祭（你）', title: '流光传承者', text: '“长廊尽头的银月圣泉被荆棘封死了，我们得迅速突破这里。”' },
-          { side: 'enemy', speaker: '荆棘悔灵群', title: '苦修小妖', text: '“噤声……静默即是救赎，不要唤醒沉睡的圣歌！”' },
-          { side: 'player', speaker: '星光司祭（你）', title: '流光传承者', text: '“以星辉破开荆棘，前方的银月正在等待重燃！”' },
+          { side: 'player', speaker: '星光司祭（你）', title: '流光传承者', text: '“三人成阵！以星辉破开苦修长廊的静默幻象！”' },
         ],
         reward: { gems: 150, starlight: 105 },
         firstBonus: { tickets: 2 },
       },
       {
-        id: 'c2_s3', chapterId: 'ch2', num: '2-3', name: '提炉圣歌厅', rank: '焚香祈殿',
-        lore: '沉香弥漫的穹顶歌厅内，原本用于供奉圣灵的金香炉被三只暗鸦妖精占据，灰烟化作遮蔽月色的黑幕。',
+        id: 'c2_s3', chapterId: 'ch2', num: '2-3', name: '提炉圣歌厅', rank: '3v3 焚香',
+        allySlots: 3, format: '3v3',
+        lore: '三只香炉暗鸦盘旋歌厅穹顶，注意搭配治疗或防御护盾卡稳住血线。',
         enemies: [
-          { unit: 'censor_crow', hp: 290, atk: 21 },
-          { unit: 'censor_crow', hp: 290, atk: 21 },
-          { unit: 'censor_crow', hp: 290, atk: 21 },
+          { unit: 'censor_crow', hp: 265, atk: 19 },
+          { unit: 'censor_crow', hp: 265, atk: 19 },
+          { unit: 'censor_crow', hp: 265, atk: 19 },
         ],
         dialogues: [
-          { side: 'enemy', speaker: '香炉暗鸦', title: '圣歌小妖', text: '“嘎嘎！圣香早已燃尽，现在升起的只有执念的余烬！”' },
-          { side: 'player', speaker: '星光司祭（你）', title: '流光传承者', text: '“黑烟遮不住真正的星辰，驱散这些扰乱圣歌的暗鸦！”' },
-          { side: 'enemy', speaker: '香炉暗鸦', title: '圣歌小妖', text: '“休想靠近大司祭的忏悔堂！”' },
+          { side: 'enemy', speaker: '香炉暗鸦', title: '圣歌小妖', text: '“嘎嘎！黑烟遮月，休想靠近大司祭的忏悔堂！”' },
+          { side: 'player', speaker: '星光司祭（你）', title: '流光传承者', text: '“黑烟遮不住真正的星辰，全员齐上！”' },
         ],
         reward: { gems: 180, starlight: 120 },
         firstBonus: { tickets: 2 },
       },
       {
-        id: 'c2_s4', chapterId: 'ch2', num: '2-4', name: '晦月忏悔堂', rank: '章节终战 · BOSS',
+        id: 'c2_s4', chapterId: 'ch2', num: '2-4', name: '晦月忏悔堂', rank: '3v3 · BOSS',
         isBossStage: true,
-        lore: '晦月修道院的核心圣所。执掌月蚀圣典的大司祭塞勒涅端坐黑曜石教座，左右侍立着两具咏叹寒夜圣歌的幽影。',
+        allySlots: 3, format: '3v3',
+        lore: '晦月修道院核心圣所。大司祭塞勒涅与两具诵诗幽影镇守月蚀教座。',
         enemies: [
-          { unit: 'choir_phantom', hp: 260, atk: 21 },
-          { unit: 'boss_moon_archbishop', hp: 640, atk: 30 },
-          { unit: 'choir_phantom', hp: 260, atk: 21 },
+          { unit: 'choir_phantom', hp: 245, atk: 20 },
+          { unit: 'boss_moon_archbishop', hp: 560, atk: 28 },
+          { unit: 'choir_phantom', hp: 245, atk: 20 },
         ],
         dialogues: [
-          { side: 'enemy', speaker: '塞勒涅', title: '晦月大司祭 · BOSS', text: '“能穿越苦修长廊来到此处……你心中的星光，倒真有几分纯粹。”' },
-          { side: 'player', speaker: '星光司祭（你）', title: '流光传承者', text: '“塞勒涅司祭，请归还被封印的星辉圣典，晦月不该成为人们自我囚禁的牢笼。”' },
           { side: 'enemy', speaker: '塞勒涅', title: '晦月大司祭 · BOSS', text: '“圣典只属于能承受月蚀寒夜的强者。诵诗幽影，随我吟唱终末忏悔曲！”' },
-          { side: 'player', speaker: '星光司祭（你）', title: '流光传承者', text: '“那就让我们的光芒，把这轮晦月重新点亮成满月吧！”' },
+          { side: 'player', speaker: '星光司祭（你）', title: '流光传承者', text: '“把这轮晦月，重新点亮成满月吧！”' },
         ],
         reward: { gems: 260, starlight: 160 },
         firstBonus: { tickets: 4 },
@@ -443,67 +478,65 @@ const CHAPTERS = [
     name: '穹顶神域',
     sub: 'EMPYREAN CATHEDRAL',
     religionTag: '七重天穹 · 启示圣座',
-    desc: '云海尽头矗立着古老宗教传说中的七重穹顶神域。唯有通过终末炽天使的启示试炼，星光宝贝的真辉才能照遍万界。',
+    desc: '第 Ⅲ 章共 4 关 · 高阶试炼全部 3v2 / 3v3，第 4 关终极迎战炽天使梅塔特隆 BOSS。',
     color: '#7df9ff',
     stages: [
       {
-        id: 'c3_s1', chapterId: 'ch3', num: '3-1', name: '七印阶梯', rank: '云海天梯',
-        lore: '由纯白圣石砌成的通天阶梯，漂浮的圣辉碎灵是神域最忠实的考验者，它会衡量朝圣者每一分共鸣之力。',
+        id: 'c3_s1', chapterId: 'ch3', num: '3-1', name: '七印阶梯', rank: '3v2 云海',
+        allySlots: 3, format: '3v2',
+        lore: '通天白石阶梯前，两尊圣辉碎灵考验朝圣者主力队伍的爆发与续航。',
         enemies: [
-          { unit: 'seraph_shard', hp: 680, atk: 26 },
+          { unit: 'seraph_shard', hp: 390, atk: 24 },
+          { unit: 'seraph_shard', hp: 390, atk: 24 },
         ],
         dialogues: [
-          { side: 'enemy', speaker: '圣辉碎灵', title: '天阶小妖', text: '“凡尘的星火，也想踏上七印天梯，觐见天穹圣座吗？”' },
-          { side: 'player', speaker: '星光司祭（你）', title: '流光传承者', text: '“我们走过晨钟圣殿与晦月修道院，今日正是为回应天穹的召唤而来！”' },
-          { side: 'enemy', speaker: '圣辉碎灵', title: '天阶小妖', text: '“既如此，便接下天阶的第一道金耀棱刺！”' },
+          { side: 'enemy', speaker: '圣辉碎灵', title: '天阶小妖', text: '“凡尘的星火，接下七印天梯的金耀棱刺！”' },
+          { side: 'player', speaker: '星光司祭（你）', title: '流光传承者', text: '“跨过天梯，迈向七重天穹！”' },
         ],
         reward: { gems: 200, starlight: 135 },
         firstBonus: { tickets: 2 },
       },
       {
-        id: 'c3_s2', chapterId: 'ch3', num: '3-2', name: '圣咏金廊', rank: '天穹走廊',
-        lore: '金色浮雕记录着创世最初的七道圣光，三道圣辉碎灵交织出光之结界，唯有默契的团队连携方能穿过。',
+        id: 'c3_s2', chapterId: 'ch3', num: '3-2', name: '圣咏金廊', rank: '3v3 金廊',
+        allySlots: 3, format: '3v3',
+        lore: '三道圣辉碎灵交织光之结界，需充分利用升星/觉醒后的主力配合击破。',
         enemies: [
-          { unit: 'seraph_shard', hp: 360, atk: 24 },
-          { unit: 'seraph_shard', hp: 360, atk: 24 },
-          { unit: 'seraph_shard', hp: 360, atk: 24 },
+          { unit: 'seraph_shard', hp: 330, atk: 23 },
+          { unit: 'seraph_shard', hp: 330, atk: 23 },
+          { unit: 'seraph_shard', hp: 330, atk: 23 },
         ],
         dialogues: [
-          { side: 'player', speaker: '星光司祭（你）', title: '流光传承者', text: '“穹顶的金光越来越炽烈了，大家注意调动圣愈与圣裁的节奏。”' },
-          { side: 'enemy', speaker: '圣辉碎灵阵', title: '天阶小妖', text: '“光芒若不能融为一体，便会被神域的圣咏彻底折射消散！”' },
-          { side: 'player', speaker: '星光司祭（你）', title: '流光传承者', text: '“一起冲破圣咏金廊！”' },
+          { side: 'player', speaker: '星光司祭（你）', title: '流光传承者', text: '“注意调动圣愈、护盾与圣裁的节奏，冲破圣咏金廊！”' },
         ],
         reward: { gems: 240, starlight: 160 },
         firstBonus: { tickets: 2 },
       },
       {
-        id: 'c3_s3', chapterId: 'ch3', num: '3-3', name: '启示石碑林', rank: '秘约圣林',
-        lore: '七座镌刻神谕的巨大石碑静立云巅，古老的七印石卫守望于此，等待真正能读懂启示的持灯人。',
+        id: 'c3_s3', chapterId: 'ch3', num: '3-3', name: '启示石碑林', rank: '3v3 秘林',
+        allySlots: 3, format: '3v3',
+        lore: '古老七印石卫齐聚石碑林，等待真正能读懂启示的持灯人。',
         enemies: [
-          { unit: 'seal_keeper', hp: 410, atk: 27 },
-          { unit: 'seal_keeper', hp: 410, atk: 27 },
-          { unit: 'seal_keeper', hp: 410, atk: 27 },
+          { unit: 'seal_keeper', hp: 380, atk: 25 },
+          { unit: 'seal_keeper', hp: 380, atk: 25 },
+          { unit: 'seal_keeper', hp: 380, atk: 25 },
         ],
         dialogues: [
-          { side: 'enemy', speaker: '七印石卫', title: '神殿守卫', text: '“七印未解，圣座不启。展现你与闪光宝贝之间最深的羁绊吧。”' },
-          { side: 'player', speaker: '星光司祭（你）', title: '流光传承者', text: '“每一次升星与并肩作战，都是我们刻在星海上的誓约！”' },
-          { side: 'enemy', speaker: '七印石卫', title: '神殿守卫', text: '“好！若能击碎我等圣印，前方便是终末圣座！”' },
+          { side: 'enemy', speaker: '七印石卫', title: '神殿守卫', text: '“七印未解，圣座不启。展现你与闪光宝贝最深的羁绊吧！”' },
         ],
         reward: { gems: 280, starlight: 190 },
         firstBonus: { tickets: 3 },
       },
       {
-        id: 'c3_s4', chapterId: 'ch3', num: '3-4', name: '终末圣座', rank: '神域终章 · BOSS',
+        id: 'c3_s4', chapterId: 'ch3', num: '3-4', name: '终末圣座', rank: '3v3 · 终极BOSS',
         isBossStage: true,
-        lore: '穹顶神域至高祭坛。六翼炽天使梅塔特隆立于万丈流光之中，两侧翼护着两只相同的蚀翼小天使，降下最终的宗教启示试炼。',
+        allySlots: 3, format: '3v3',
+        lore: '穹顶神域至高祭坛！六翼炽天使梅塔特隆率领双翼蚀翼小天使，降下最终启示试炼。',
         enemies: [
-          { unit: 'eclipse_cherub', hp: 380, atk: 27 },
-          { unit: 'boss_fallen_seraph', hp: 980, atk: 36 },
-          { unit: 'eclipse_cherub', hp: 380, atk: 27 },
+          { unit: 'eclipse_cherub', hp: 350, atk: 25 },
+          { unit: 'boss_fallen_seraph', hp: 880, atk: 34 },
+          { unit: 'eclipse_cherub', hp: 350, atk: 25 },
         ],
         dialogues: [
-          { side: 'enemy', speaker: '梅塔特隆', title: '终末炽天使 · BOSS', text: '“欢迎来到七重天穹的终点，星光司祭。你的旅途已令诸天星辰为你喝彩。”' },
-          { side: 'player', speaker: '星光司祭（你）', title: '流光传承者', text: '“炽天使大人，我携全部闪光宝贝的祈愿而来，请赐予我们最终的启示试炼！”' },
           { side: 'enemy', speaker: '梅塔特隆', title: '终末炽天使 · BOSS', text: '“甚好！蚀翼侍从，展开天穹光翼！让世间见证流光与圣火交锋的奇迹！”' },
           { side: 'player', speaker: '星光司祭（你）', title: '流光传承者', text: '“全员闪耀吧！在终末圣座上，奏响属于我们的星光圣歌！”' },
         ],
