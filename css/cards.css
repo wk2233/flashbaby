@@ -1,0 +1,403 @@
+/* =========================================================
+   闪光宝贝 — cards.css
+   The holographic flash-card system.
+   Layers (bottom → top):
+     .card-art       illustration
+     .fx-prism       rotating conic prism (color-dodge)
+     .fx-holo        rainbow foil stripes following pointer (color-dodge)
+     .fx-shine       sweeping light bar (screen)
+     .fx-shine.s2    secondary sweep (UR)
+     .fx-glare       pointer-following specular highlight
+     .fx-sparkle     twinkling stardust
+     .fx-vignette    readability gradient
+     .card-rim       rotating conic light border (masked)
+     .card-info      rarity / name / stars
+   ========================================================= */
+
+@property --prism-angle { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@property --rim-angle   { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+
+.card{
+  --cw: 200px;
+  --fs: 13px;
+  --rad: 14px;
+  --mx: 50%;
+  --my: 50%;
+  --rx: 0deg;
+  --ry: 0deg;
+  --c1: #a8b3c7;
+  --c2: #e6ecf7;
+  --glow: rgba(168,179,199,.4);
+  position: relative;
+  width: var(--cw);
+  aspect-ratio: 2 / 3;
+  perspective: 900px;
+  flex: 0 0 auto;
+  touch-action: pan-y;
+  -webkit-user-select: none; user-select: none;
+  font-size: var(--fs);
+}
+.card[data-size="xs"]{ --cw: 100%; --fs: 11px; --rad: 10px; }
+.card[data-size="sm"]{ --cw: 96px;  --fs: 10px; --rad: 9px; }
+.card[data-size="md"]{ --cw: 200px; --fs: 14px; --rad: 14px; }
+.card[data-size="lg"]{ --cw: 250px; --fs: 17px; --rad: 18px; }
+.card[data-size="xl"]{ --cw: 280px; --fs: 19px; --rad: 20px; }
+
+/* ---------- rarity palette ---------- */
+.card[data-rarity="N"]  { --c1:#9aa7bd; --c2:#e6ecf7; --glow: rgba(154,167,189,.32); }
+.card[data-rarity="R"]  { --c1:#3fb8f5; --c2:#a5f3fc; --glow: rgba(63,184,245,.5); }
+.card[data-rarity="SR"] { --c1:#a26bff; --c2:#f0abfc; --glow: rgba(162,107,255,.62); }
+.card[data-rarity="SSR"]{ --c1:#ffb300; --c2:#ffe9a8; --glow: rgba(255,179,0,.72); }
+.card[data-rarity="UR"] { --c1:#ff4d8d; --c2:#7df9ff; --glow: rgba(255,77,141,.8); }
+
+/* ---------- outer aura ---------- */
+.card::before{
+  content:"";
+  position:absolute; inset:-9%; z-index:0;
+  border-radius: 28px;
+  background: radial-gradient(closest-side, var(--glow), transparent 76%);
+  filter: blur(16px);
+  opacity: 0;
+  transition: opacity .4s;
+  pointer-events: none;
+}
+.card[data-rarity="SR"]::before{ opacity:.42; }
+.card[data-rarity="SSR"]::before{ opacity:.68; animation: cardGlowPulse 3.4s ease-in-out infinite; }
+.card[data-rarity="UR"]::before{ opacity:.85; animation: cardGlowPulse 2.6s ease-in-out infinite; }
+@keyframes cardGlowPulse{ 0%,100%{ opacity:.5; } 50%{ opacity:.95; } }
+
+/* ---------- 3d body ---------- */
+.card-3d{
+  position:absolute; inset:0; z-index:1;
+  border-radius: var(--rad);
+  overflow: hidden;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--rx)) rotateY(var(--ry));
+  transition: transform .2s ease-out;
+  will-change: transform;
+  background: #0c0820;
+  box-shadow:
+    0 10px 26px rgba(0,0,0,.5),
+    inset 0 0 0 1px rgba(255,255,255,.18),
+    inset 0 1px 0 rgba(255,255,255,.3);
+  isolation: isolate;
+}
+
+/* ---------- art ---------- */
+.card-art{ position:absolute; inset:0; z-index:1; }
+.card-art img{
+  width:100%; height:100%;
+  object-fit: cover;
+  object-position: 50% 32%;
+  filter: saturate(1.08) contrast(1.04) brightness(1.02);
+  -webkit-user-drag: none;
+  user-select: none;
+  pointer-events: none;
+}
+
+/* ---------- fx base ---------- */
+.card-fx{
+  position:absolute; inset:0; z-index:2;
+  pointer-events: none;
+  opacity: 0;
+}
+
+/* 1. rotating prism */
+.fx-prism{
+  background: conic-gradient(from var(--prism-angle) at var(--mx) var(--my),
+    rgba(255,60,140,.62) 0deg,
+    rgba(255,170,40,.62) 52deg,
+    rgba(255,246,90,.62) 104deg,
+    rgba(60,255,180,.62) 156deg,
+    rgba(50,180,255,.62) 208deg,
+    rgba(150,80,255,.62) 260deg,
+    rgba(255,60,140,.62) 360deg);
+  mix-blend-mode: color-dodge;
+  filter: blur(10px) saturate(1.5);
+  animation: prismSpin 9s linear infinite;
+  z-index:2;
+}
+@keyframes prismSpin{ to{ --prism-angle: 360deg; } }
+
+/* 2. rainbow foil */
+.fx-holo{
+  background-image:
+    repeating-linear-gradient(112deg,
+      rgba(255,255,255,0) 0%,
+      rgba(255,90,170,.36) 5%,
+      rgba(255,226,90,.36) 10%,
+      rgba(90,255,205,.36) 15%,
+      rgba(90,190,255,.36) 20%,
+      rgba(190,100,255,.36) 25%,
+      rgba(255,255,255,0) 30%);
+  background-size: 260% 260%;
+  background-position: var(--mx) var(--my);
+  mix-blend-mode: color-dodge;
+  transition: opacity .4s;
+  z-index:3;
+}
+
+/* 3. sweeping shine */
+.fx-shine{
+  position:absolute; top:-30%; bottom:-30%; left:0; right:auto;
+  width: 52%;
+  background: linear-gradient(90deg,
+    rgba(255,255,255,0) 0%,
+    rgba(255,255,255,.72) 42%,
+    rgba(255,255,255,.95) 50%,
+    rgba(255,255,255,.72) 58%,
+    rgba(255,255,255,0) 100%);
+  transform: translateX(-240%) skewX(-20deg);
+  mix-blend-mode: screen;
+  filter: blur(3px);
+  opacity: .85;
+  animation: cardSweep 4.4s cubic-bezier(.45,.05,.3,1) infinite;
+  will-change: transform;
+  z-index:4;
+}
+.fx-shine.s2{ display: none; width: 26%; filter: blur(2px); z-index:4; }
+@keyframes cardSweep{
+  0%   { transform: translateX(-240%) skewX(-20deg); }
+  46%, 100% { transform: translateX(340%) skewX(-20deg); }
+}
+
+/* 4. pointer glare */
+.fx-glare{
+  background: radial-gradient(circle at var(--mx) var(--my),
+    rgba(255,255,255,.78) 0%,
+    rgba(255,255,255,.3) 16%,
+    rgba(255,255,255,0) 46%);
+  mix-blend-mode: screen;
+  transition: opacity .25s;
+  z-index:5;
+}
+.card.is-tilting .fx-glare{ opacity: 1; }
+
+/* 5. stardust */
+.fx-sparkle{
+  background-image:
+    radial-gradient(circle at 16% 22%, #fff 0 1.7px, transparent 2.8px),
+    radial-gradient(circle at 78% 14%, #fff 0 1.3px, transparent 2.3px),
+    radial-gradient(circle at 64% 34%, #fff 0 1px, transparent 1.9px),
+    radial-gradient(circle at 24% 56%, #fff 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 86% 64%, #fff 0 1.8px, transparent 3px),
+    radial-gradient(circle at 44% 10%, #fff 0 1.2px, transparent 2.1px),
+    radial-gradient(circle at 10% 78%, #fff 0 1px, transparent 1.9px),
+    radial-gradient(circle at 72% 82%, #fff 0 1.3px, transparent 2.2px);
+  mix-blend-mode: screen;
+  animation: sparkleTwinkle 2.6s ease-in-out infinite;
+  z-index:5;
+}
+.fx-sparkle::after{
+  content:"";
+  position:absolute; inset:0;
+  background-image:
+    radial-gradient(circle at 34% 38%, #fff 0 1.1px, transparent 2px),
+    radial-gradient(circle at 56% 68%, #fff 0 1.4px, transparent 2.4px),
+    radial-gradient(circle at 90% 38%, #fff 0 1px, transparent 1.8px),
+    radial-gradient(circle at 8% 42%, #fff 0 1.2px, transparent 2px),
+    radial-gradient(circle at 48% 88%, #fff 0 1px, transparent 1.9px),
+    radial-gradient(circle at 30% 8%, #fff 0 1.5px, transparent 2.5px);
+  animation: sparkleTwinkle 3.4s ease-in-out infinite;
+  animation-delay: -1.3s;
+}
+@keyframes sparkleTwinkle{
+  0%, 100%{ opacity:.2; filter: brightness(.8); }
+  50%{ opacity:1; filter: brightness(1.8); }
+}
+
+/* 6. vignette for text legibility */
+.fx-vignette{
+  z-index:6;
+  opacity: 1;
+  background:
+    linear-gradient(to top, rgba(5,3,16,.96) 0%, rgba(5,3,16,.74) 15%, rgba(5,3,16,0) 40%),
+    linear-gradient(to bottom, rgba(5,3,16,.55) 0%, rgba(5,3,16,0) 22%),
+    radial-gradient(125% 85% at 50% 38%, transparent 52%, rgba(4,2,12,.5) 100%);
+}
+
+/* 7. rotating rim light */
+.card-rim{
+  position:absolute; inset:0; z-index:7;
+  border-radius: inherit;
+  padding: 2px;
+  background: conic-gradient(from var(--rim-angle),
+    rgba(255,255,255,0) 0deg,
+    var(--c1) 28deg,
+    #ffffff 54deg,
+    var(--c2) 84deg,
+    rgba(255,255,255,0) 130deg,
+    rgba(255,255,255,0) 200deg,
+    var(--c2) 238deg,
+    #ffffff 266deg,
+    var(--c1) 300deg,
+    rgba(255,255,255,0) 344deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  animation: rimSpin 3.6s linear infinite;
+  opacity: 0;
+  pointer-events: none;
+}
+@keyframes rimSpin{ to{ --rim-angle: 360deg; } }
+
+/* ---------- info ---------- */
+.card-badge{
+  position:absolute; z-index:9;
+  top: calc(var(--fs) * .62);
+  left: calc(var(--fs) * .62);
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: calc(var(--fs) * 2.3);
+  height: calc(var(--fs) * 1.38);
+  padding: 0 calc(var(--fs) * .42);
+  border-radius: calc(var(--fs) * .42);
+  font-family: var(--font-num);
+  font-size: calc(var(--fs) * .8);
+  font-weight: 900; letter-spacing: .06em; line-height: 1;
+  color: #140a20;
+  background: linear-gradient(120deg, var(--c2), var(--c1));
+  box-shadow: 0 2px 10px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.65);
+  text-shadow: 0 1px 0 rgba(255,255,255,.25);
+  pointer-events: none;
+}
+.card[data-rarity="N"] .card-badge{ color:#fff; text-shadow: 0 1px 2px rgba(0,0,0,.4); }
+
+.card-info{
+  position:absolute; left:0; right:0; bottom:0; z-index:8;
+  padding: calc(var(--fs) * 1.05) calc(var(--fs) * .78) calc(var(--fs) * .72);
+  display: flex; flex-direction: column; gap: calc(var(--fs) * .16);
+  pointer-events: none;
+}
+.card-name{
+  display: flex; align-items: baseline; gap: .42em;
+  font-size: var(--fs);
+  font-weight: 900; letter-spacing: .07em; line-height: 1.15;
+  color: #fff;
+  text-shadow: 0 1px 8px rgba(0,0,0,.85), 0 0 20px rgba(255,255,255,.2);
+}
+.card-title{
+  font-size: calc(var(--fs) * .68);
+  font-weight: 600;
+  color: rgba(255,255,255,.74);
+  letter-spacing: .08em;
+  white-space: nowrap;
+}
+.card-stars{
+  margin-left: auto;
+  font-size: calc(var(--fs) * .62);
+  letter-spacing: 1px;
+  color: #ffd166;
+  text-shadow: 0 0 8px rgba(255,209,102,.85);
+  white-space: nowrap;
+  line-height: 1.15;
+}
+.card[data-size="xs"] .card-title{ display: none; }
+.card[data-size="xs"] .card-info{ padding: calc(var(--fs) * 1.2) calc(var(--fs) * .5) calc(var(--fs) * .5); }
+.card[data-size="xs"] .card-stars{ font-size: calc(var(--fs) * .7); letter-spacing: 0; }
+.card[data-size="sm"] .card-title{ display: none; }
+
+/* =========================================================
+   RARITY FX LEVELS
+   ========================================================= */
+/* N — faint sheen only */
+.card[data-rarity="N"] .fx-shine{ opacity:.28; animation-duration: 5.6s; }
+.card[data-rarity="N"] .card-rim{
+  opacity:.45; animation:none; padding:1.5px;
+  background: linear-gradient(150deg, rgba(255,255,255,.5), rgba(255,255,255,.06) 40%, rgba(255,255,255,.42));
+}
+
+/* R — sweep + soft foil + blue rim */
+.card[data-rarity="R"] .fx-shine{ opacity:.62; animation-duration: 5s; }
+.card[data-rarity="R"] .fx-holo{ opacity:.16; }
+.card[data-rarity="R"] .card-rim{ opacity:.85; animation-duration: 5s; }
+.card[data-rarity="R"] .fx-sparkle{ opacity:.45; }
+
+/* SR — rainbow foil + sparkle + violet rim */
+.card[data-rarity="SR"] .fx-holo{ opacity:.34; }
+.card[data-rarity="SR"] .fx-shine{ opacity:.85; animation-duration: 4.2s; }
+.card[data-rarity="SR"] .fx-sparkle{ opacity:.85; }
+.card[data-rarity="SR"] .card-rim{ opacity:1; animation-duration: 3.8s; }
+.card[data-rarity="SR"] .fx-prism{ opacity:.16; filter: blur(14px) saturate(1.3); }
+
+/* SSR — prism + stronger foil + gold rim + glow */
+.card[data-rarity="SSR"] .fx-prism{ opacity:.3; }
+.card[data-rarity="SSR"] .fx-holo{ opacity:.46; }
+.card[data-rarity="SSR"] .fx-shine{ opacity:.95; animation-duration: 3.6s; }
+.card[data-rarity="SSR"] .fx-sparkle{ opacity:1; }
+.card[data-rarity="SSR"] .card-rim{ opacity:1; animation-duration: 2.8s; }
+
+/* UR — full prismatic treatment */
+.card[data-rarity="UR"] .fx-prism{ opacity:.46; filter: blur(8px) saturate(1.7); animation-duration: 6.5s; }
+.card[data-rarity="UR"] .fx-holo{ opacity:.6; }
+.card[data-rarity="UR"] .fx-shine{ opacity:1; animation-duration: 3.2s; }
+.card[data-rarity="UR"] .fx-shine.s2{ display:block; opacity:.75; animation-duration: 3.2s; animation-delay:.6s; }
+.card[data-rarity="UR"] .fx-sparkle{ opacity:1; }
+.card[data-rarity="UR"] .card-rim{ opacity:1; animation-duration: 2.2s; padding: 2.5px; }
+.card[data-rarity="UR"] .card-badge{
+  background: linear-gradient(120deg, #fff3c4, #ffd166 30%, #ff8fc4 62%, #7df9ff 100%);
+  box-shadow: 0 2px 14px rgba(255,77,141,.6), inset 0 1px 0 rgba(255,255,255,.8);
+  color:#2a0b26;
+}
+
+/* lite mode (ten-pull grid / pool strip) */
+.card[data-fx="lite"] .fx-prism{ filter: blur(7px) saturate(1.4); }
+.card[data-fx="lite"] .fx-shine{ filter: blur(1.5px); }
+.card[data-fx="lite"] .fx-sparkle::after{ display:none; }
+
+/* =========================================================
+   LOCKED
+   ========================================================= */
+.card.is-locked .card-art img{
+  filter: brightness(0) saturate(0);
+  opacity: .55;
+}
+.card.is-locked .card-3d{
+  background: linear-gradient(160deg, #221a52 0%, #120c2c 60%, #1a1040 100%);
+  box-shadow: 0 8px 20px rgba(0,0,0,.4), inset 0 0 0 1px rgba(255,255,255,.1);
+}
+.card.is-locked::before{ display:none; }
+.card.is-locked .fx-prism,
+.card.is-locked .fx-holo,
+.card.is-locked .fx-shine,
+.card.is-locked .fx-sparkle,
+.card.is-locked .fx-glare{ display:none; }
+.card.is-locked .card-rim{
+  opacity:.5; animation:none; padding:1.5px;
+  background: linear-gradient(150deg, rgba(255,255,255,.28), rgba(255,255,255,.04) 45%, rgba(255,255,255,.2));
+}
+.card.is-locked .card-badge{ opacity:.35; }
+.card.is-locked .fx-vignette{
+  background: radial-gradient(120% 80% at 50% 40%, transparent 40%, rgba(4,2,12,.55) 100%);
+}
+.card-lock{
+  position:absolute; inset:0; z-index:8;
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px;
+  color: rgba(255,255,255,.42);
+  pointer-events:none;
+}
+.card-lock svg{ width: 26%; height: auto; max-width: 36px; opacity:.75; }
+.card-lock span{ font-size: calc(var(--fs) * .78); letter-spacing:.18em; font-weight:700; }
+
+/* =========================================================
+   SIZES TWEAKS
+   ========================================================= */
+.card[data-size="xs"] .card-badge{ top:4px; left:4px; min-width:20px; height:13px; padding:0 4px; border-radius:4px; font-size:8px; }
+.card[data-size="sm"] .card-badge{ top:5px; left:5px; min-width:22px; height:14px; padding:0 4px; border-radius:4px; font-size:8.5px; }
+.card[data-size="xs"] .card-name{ letter-spacing:.03em; }
+.card[data-size="xs"] .card-stars{ display:none; }
+.card[data-size="xs"] .card-badge{ display:none; }
+
+/* hide text for sm pool strip */
+.card[data-size="sm"] .card-info{ padding: 14px 5px 5px; }
+.card[data-size="sm"] .card-stars{ display:none; }
+.card[data-size="sm"] .card-badge{ display:none; }
+
+/* hover lift on desktop for interactive cards */
+.card.is-interactive{ cursor: pointer; }
+.card.is-interactive:active .card-3d{ transform: rotateX(var(--rx)) rotateY(var(--ry)) scale(.97); }
+
+/* reduced motion */
+@media (prefers-reduced-motion: reduce){
+  .card *, .card *::before, .card *::after{ animation-duration: 12s !important; }
+}
