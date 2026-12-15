@@ -4,11 +4,9 @@
    ========================================================= */
 
 const RARITY = {
-  N:   { key:'N',   name:'普通',   rate:35, order:1, dust:5,   color:'#9aa7bd', color2:'#e6ecf7' },
-  R:   { key:'R',   name:'稀有',   rate:35, order:2, dust:10,  color:'#3fb8f5', color2:'#a5f3fc' },
-  SR:  { key:'SR',  name:'超稀有', rate:20, order:3, dust:25,  color:'#a26bff', color2:'#f0abfc' },
-  SSR: { key:'SSR', name:'传说',   rate:8,  order:4, dust:60,  color:'#ffb300', color2:'#ffe9a8' },
-  UR:  { key:'UR',  name:'神话',   rate:2,  order:5, dust:150, color:'#ff4d8d', color2:'#7df9ff' },
+  R:   { key:'R',   name:'稀有·银卡',     rate:75, order:1, dust:10, color:'#b8c4d4', color2:'#eef3fa' },
+  SR:  { key:'SR',  name:'超稀有·金闪',   rate:20, order:2, dust:30, color:'#f5a623', color2:'#fff0b3' },
+  SSR: { key:'SSR', name:'传说·彩金流光', rate:5,  order:3, dust:80, color:'#ffd166', color2:'#7df9ff' },
 };
 
 const SERIES = {
@@ -31,31 +29,31 @@ const SERIES = {
 
 const CARDS = [
   {
-    id:'n_xiaoman', name:'小满', title:'邻家女孩', series:'daily', rarity:'N', charm:110,
+    id:'n_xiaoman', name:'小满', title:'邻家女孩', series:'daily', rarity:'R', charm:150,
     img:'assets/webp/n_xiaoman.webp',
     quote:'“今天也辛苦啦，来杯热可可吗？”',
     intro:'住隔壁的温柔女孩，总在傍晚的咖啡馆靠窗位置，把一天里最后一点阳光留给你。',
   },
   {
-    id:'n_shuyu', name:'书瑶', title:'图书馆少女', series:'daily', rarity:'N', charm:120,
+    id:'n_shuyu', name:'书瑶', title:'图书馆少女', series:'daily', rarity:'R', charm:160,
     img:'assets/webp/n_shuyu.webp',
     quote:'“嘘——这一页，刚好写到心动。”',
     intro:'旧图书馆三楼的常客，指尖总沾着一点墨香。她说书里夹着的干花，是去年的春天。',
   },
   {
-    id:'r_yingxue', name:'樱雪', title:'樱花少女', series:'daily', rarity:'R', charm:200,
+    id:'r_yingxue', name:'樱雪', title:'樱花少女', series:'daily', rarity:'R', charm:190,
     img:'assets/webp/r_yingxue.webp',
     quote:'“花瓣落下的速度，是每秒五厘米。”',
     intro:'四月的风经过她身边时会自动放慢。她抱着一小束樱枝，像是抱着整个春天。',
   },
   {
-    id:'r_mint', name:'薄荷', title:'夏日汽水', series:'daily', rarity:'R', charm:210,
+    id:'r_mint', name:'薄荷', title:'夏日汽水', series:'daily', rarity:'R', charm:200,
     img:'assets/webp/r_mint.webp',
     quote:'“气泡升起来的时候，夏天就开始了。”',
     intro:'泳池边最清凉的那一抹薄荷绿，玻璃杯壁上凝着水珠，也凝着整个夏天的光。',
   },
   {
-    id:'r_neon', name:'霓虹', title:'夜行代码', series:'fantasy', rarity:'R', charm:220,
+    id:'r_neon', name:'霓虹', title:'夜行代码', series:'fantasy', rarity:'R', charm:210,
     img:'assets/webp/r_neon.webp',
     quote:'“雨夜的霓虹，是这座城市的心跳。”',
     intro:'穿梭在赛博街区的情报师，夹克上的光条会随她的心情变换颜色。',
@@ -97,7 +95,7 @@ const CARDS = [
     intro:'以余烬为冠的女王，身后展开的火焰羽翼，是一只涅槃了九次的凤凰。',
   },
   {
-    id:'ur_guanghui', name:'光辉', title:'流光女神', series:'divine', rarity:'UR', charm:1200,
+    id:'ur_guanghui', name:'光辉', title:'流光女神', series:'divine', rarity:'SSR', charm:860,
     img:'assets/webp/ur_guanghui.webp',
     quote:'“万般色彩，皆因你而闪耀。”',
     intro:'所有色彩的源头。她降临之时，光便有了形状——传说集齐十二位闪光宝贝的人，能看见她真正的笑容。',
@@ -107,14 +105,23 @@ const CARDS = [
 const CARD_MAP = {};
 CARDS.forEach(c => { CARD_MAP[c.id] = c; });
 
-/* 星级 */
+/* 等级 */
+const LEVEL_MAX = 50;
+function levelUpCost(lv) {
+  return { starlight: 12 + Math.max(1, lv) * 6 };
+}
+function levelMultiplier(lv) {
+  return 1 + (Math.max(1, lv) - 1) * 0.06;
+}
+
+/* 星级（支持碎片+星辉，或纯星辉自主升星） */
 const STAR_MAX = 5;
-const STAR_MUL = [1, 1.15, 1.32, 1.55, 1.85];      // index = star - 1
+const STAR_MUL = [1, 1.18, 1.38, 1.62, 1.92];      // index = star - 1
 const STAR_COST = {                                 // key = 当前星级
-  1: { starlight: 30,  shard: 1 },
-  2: { starlight: 80,  shard: 1 },
-  3: { starlight: 160, shard: 1 },
-  4: { starlight: 300, shard: 1 },
+  1: { starlight: 40,  shardStarlight: 20,  shard: 1 },
+  2: { starlight: 90,  shardStarlight: 45,  shard: 1 },
+  3: { starlight: 180, shardStarlight: 90,  shard: 1 },
+  4: { starlight: 320, shardStarlight: 160, shard: 1 },
 };
 
 /* 称号 */
@@ -132,19 +139,19 @@ const POOLS = {
   standard: {
     id:'standard', name:'星辉常驻', en:'STANDARD POOL', up:null,
     accent:'#ff9ecb', glow:'rgba(255,95,162,.5)',
-    desc:'常驻卡池，包含全部 12 位闪光宝贝。十连必得 SR 及以上。',
+    desc:'常驻卡池，包含全部 12 位 R / SR / SSR 闪光宝贝。十连必得 1~2 张 SSR。',
   },
   limited: {
     id:'limited', name:'月华限定', en:'LIMITED POOL', up:'ssr_jiguang',
     accent:'#7df9ff', glow:'rgba(94,231,255,.5)',
-    desc:'限定 UP 卡池：极光 占 SSR 出率的 50%。UR 光辉 同样可抽取。',
+    desc:'限定 UP 卡池：极光 占 SSR 出率的 50%。十连必得 1~2 张 SSR。',
   },
 };
 
 const PULL_COST = { single: 60, ten: 540, tenTickets: 10 };
 
 /* 保底 */
-const PITY = { ssr: 60, ur: 180, urSoftStart: 120, tenGuarantee: 'SR' };
+const PITY = { ssr: 10, ssrSoftStart: 8, tenMinSSR: 1, tenMaxSSR: 2 };
 
 /* 签到 */
 const SIGNIN_REWARDS = [
@@ -170,8 +177,8 @@ const DAILY_CHEST = { gems:100, tickets:1 };
 const ACHIEVEMENTS = [
   { id:'collect4',  name:'初露锋芒', desc:'收集 4 位闪光宝贝',        metric:'owned',    target:4,    reward:{ gems:120 } },
   { id:'collect8',  name:'星辉收藏家', desc:'收集 8 位闪光宝贝',      metric:'owned',    target:8,    reward:{ gems:220 } },
-  { id:'collect12', name:'万华图鉴', desc:'集齐全部 12 位闪光宝贝',    metric:'owned',    target:12,   reward:{ gems:600, tickets:3 } },
-  { id:'firstUR',   name:'神话降临', desc:'获得 UR 神话卡「光辉」',    metric:'ur',       target:1,    reward:{ gems:300 } },
+  { id:'collect12', name:'万华卡集', desc:'集齐全部 12 位闪光宝贝',    metric:'owned',    target:12,   reward:{ gems:600, tickets:3 } },
+  { id:'firstSSR',  name:'彩金降临', desc:'获得任意 1 张 SSR 彩金流光卡', metric:'ssr',    target:1,    reward:{ gems:300 } },
   { id:'star5',     name:'极致闪耀', desc:'任意卡牌升至 5 星',        metric:'maxstar',  target:5,    reward:{ gems:260, starlight:100 } },
   { id:'power6000', name:'闪耀大师', desc:'闪耀值达到 6000',          metric:'power',    target:6000, reward:{ gems:300, tickets:2 } },
   { id:'pulls100',  name:'星辉常客', desc:'累计抽卡 100 次',          metric:'pulls',    target:100,  reward:{ gems:400, tickets:2 } },
@@ -214,8 +221,8 @@ const FREE_WELFARE = {
 
 const NOTICES = [
   '新卡池「月华限定」开启，SSR 极光 概率 UP 中',
-  '新手首次十连免费，必得 SR 及以上闪光宝贝',
-  '每日签到第 7 天可领取随机 SR 卡牌',
-  '累计 60 抽必得 SSR，180 抽必得 UR 光辉',
-  '观看激励视频每日可领 3 次钻石与 2 次免费单抽',
+  '新手首次十连免费，每 10 抽必得 1~2 张 SSR 彩金流光卡',
+  '每日签到第 7 天可领取随机 SR 金闪卡牌',
+  '卡池以 R 银卡为主、少量 SR 金闪，每 10 抽必保底 SSR',
+  '故事模式「晨钟圣殿 / 晦月修道院 / 穹顶神域」全面开放',
 ];

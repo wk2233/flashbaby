@@ -160,7 +160,7 @@
           <button class="hero-action action-duel glass-sci" data-action="go-battle">
             <span class="ha-glow"></span>
             <span class="ha-icon"><svg><use href="#i-swords"/></svg></span>
-            <span class="ha-copy"><b>星光对决</b><em>拖拽出牌 · 六关挑战</em></span>
+            <span class="ha-copy"><b>星光对决</b><em>故事模式 · 三大圣域篇章</em></span>
             <span class="ha-arrow"><svg><use href="#i-chevron"/></svg></span>
           </button>
           <button class="hero-action action-gacha glass-sci" data-action="go-gacha">
@@ -239,8 +239,8 @@
     <!-- ============ BOOK ============ -->
     <section class="page" id="page-book">
       <div class="page-head">
-        <h2>闪光图鉴</h2>
-        <p>收集全部 12 位闪光宝贝</p>
+        <h2>我的卡集</h2>
+        <p>珍藏属于你的流光闪卡 · 点击可预览详情、升级与升星</p>
       </div>
 
       <div class="book-stats glass">
@@ -249,7 +249,7 @@
             <svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="18" class="ring-bg"/><circle cx="22" cy="22" r="18" class="ring-fg" id="book-ring-fg"/></svg>
             <span id="book-percent">0%</span>
           </div>
-          <div class="bs-count"><b id="book-count">0</b><span> / 12 已收集</span></div>
+          <div class="bs-count"><b id="book-count">0</b><span> / 12 已拥有</span></div>
         </div>
         <div class="bs-side">
           <div class="bs-kv"><span>闪耀值</span><b id="book-power">0</b></div>
@@ -257,6 +257,7 @@
         </div>
       </div>
 
+      <div class="book-filter" id="book-filter"></div>
       <div id="book-series"></div>
     </section>
 
@@ -295,7 +296,7 @@
   <!-- TAB BAR -->
   <nav class="tabbar">
     <button class="tab active" data-page="home"><svg><use href="#i-home"/></svg><span>首页</span></button>
-    <button class="tab" data-page="book"><svg><use href="#i-book"/></svg><span>图鉴</span></button>
+    <button class="tab" data-page="book"><svg><use href="#i-book"/></svg><span>卡集</span></button>
     <button class="tab tab-center tab-duel-center" data-page="battle">
       <span class="tab-center-btn"><svg><use href="#i-swords"/></svg></span>
       <span class="tab-center-txt">对决</span>
@@ -314,7 +315,7 @@
 <div id="modal-root" class="modal-root" aria-hidden="true"></div>
 
 <!-- ===== GACHA STAGE ===== -->
-<div id="gacha-stage" class="gacha-stage" data-phase="idle" data-rarity="N" aria-hidden="true">
+<div id="gacha-stage" class="gacha-stage" data-phase="idle" data-rarity="R" aria-hidden="true">
   <div class="gs-bg"></div>
   <div class="gs-rays"></div>
   <div class="gs-ring"></div>

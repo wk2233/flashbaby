@@ -35,14 +35,14 @@ let hadSave = false;
 
 function defaultState() {
   return {
-    v: 1,
+    v: 2,
     createdAt: Date.now(),
     gems: 1200,
     tickets: 5,
-    starlight: 60,
+    starlight: 120,
     owned: {},
     shards: {},
-    pity: { ur: 0, ssr: 0 },
+    pity: { ssr: 0 },
     totalPulls: 0,
     history: [],
     daily: null,
@@ -61,13 +61,37 @@ function defaultState() {
   };
 }
 
+function migrateState(s) {
+  if (!s.pity || typeof s.pity.ssr !== 'number') s.pity = { ssr: 0 };
+  if (s.owned) {
+    for (const id in s.owned) {
+      const o = s.owned[id];
+      if (o && typeof o === 'object') {
+        if (!o.level || o.level < 1) o.level = 1;
+        if (!o.star || o.star < 1) o.star = 1;
+      }
+    }
+  }
+  if (Array.isArray(s.history)) {
+    s.history.forEach((h) => {
+      if (h.rarity === 'N') h.rarity = 'R';
+      else if (h.rarity === 'UR') h.rarity = 'SSR';
+      else if (CARD_MAP[h.id]) h.rarity = CARD_MAP[h.id].rarity;
+    });
+  }
+  if (s.achievements && s.achievements.firstUR) {
+    s.achievements.firstSSR = true;
+  }
+  return s;
+}
+
 function loadState() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return null;
     const s = JSON.parse(raw);
     if (!s || typeof s !== 'object') return null;
-    return Object.assign(defaultState(), s);
+    return migrateState(Object.assign(defaultState(), s));
   } catch (e) { return null; }
 }
 
@@ -94,8 +118,10 @@ function bumpTask(id, n = 1) {
 }
 
 /* ---------------- 3. derived ---------------- */
-function cardPower(card, star) {
-  return Math.round(card.charm * STAR_MUL[Math.max(0, Math.min(4, (star || 1) - 1))]);
+function cardPower(card, star, level = 1) {
+  const sIdx = Math.max(0, Math.min(4, (star || 1) - 1));
+  const lvMul = typeof levelMultiplier === 'function' ? levelMultiplier(level || 1) : 1;
+  return Math.round(card.charm * STAR_MUL[sIdx] * lvMul);
 }
 function seriesCards(sid) { return CARDS.filter((c) => c.series === sid); }
 function seriesOwned(sid) { return seriesCards(sid).filter((c) => state.owned[c.id]).length; }
@@ -106,7 +132,7 @@ function totalPower() {
   let p = 0;
   for (const id in state.owned) {
     const c = CARD_MAP[id];
-    if (c) p += cardPower(c, state.owned[id].star);
+    if (c) p += cardPower(c, state.owned[id].star, state.owned[id].level || 1);
   }
   for (const sid in SERIES) {
     if (seriesComplete(sid)) p += 100;
@@ -149,7 +175,10 @@ function achProgress(a) {
   let cur = 0;
   switch (a.metric) {
     case 'owned': cur = ownedCount(); break;
-    case 'ur': cur = state.owned['ur_guanghui'] ? 1 : 0; break;
+    case 'ssr':
+    case 'ur':
+      cur = Object.keys(state.owned).filter((id) => CARD_MAP[id] && CARD_MAP[id].rarity === 'SSR').length;
+      break;
     case 'maxstar': cur = Math.max(0, ...Object.values(state.owned).map((o) => o.star)); break;
     case 'power': cur = totalPower(); break;
     case 'pulls': cur = state.totalPulls; break;
@@ -195,7 +224,7 @@ function addCard(id) {
     state.shards[id] = (state.shards[id] || 0) + 1;
     res.shard = 1;
   } else {
-    state.owned[id] = { star: 1, count: 1 };
+    state.owned[id] = { star: 1, level: 1, count: 1 };
     res.isNew = true;
   }
   state.starlight += r.dust;
@@ -295,6 +324,8 @@ function go(page, opts = {}) {
   currentPage = page;
   $$('.page').forEach((p) => p.classList.toggle('active', p.id === 'page-' + page));
   $$('.tab').forEach((t) => t.classList.toggle('active', t.dataset.page === page));
+  const appEl = document.getElementById('app');
+  if (appEl && page !== 'battle') appEl.classList.remove('in-battle-mode');
   const pages = document.getElementById('pages');
   if (pages) pages.scrollTop = 0;
   renderPage(page);
@@ -414,19 +445,16 @@ function isNewbieFree() { return !state.newbieTenPullUsed; }
 
 function pickRarity() {
   const p = state.pity;
-  if (p.ur >= PITY.ur - 1) return 'UR';
-  if (p.ssr >= PITY.ssr - 1) return Math.random() < 0.06 ? 'UR' : 'SSR';
-  let ur = RARITY.UR.rate / 100;
-  if (p.ur >= PITY.urSoftStart) {
-    const k = (p.ur - PITY.urSoftStart) / (PITY.ur - PITY.urSoftStart);
-    ur = ur + (1 - ur) * Math.pow(k, 2);
+  if (p.ssr >= PITY.ssr - 1) return 'SSR';
+  let ssr = RARITY.SSR.rate / 100;
+  if (p.ssr >= PITY.ssrSoftStart) {
+    const k = (p.ssr - PITY.ssrSoftStart) / (PITY.ssr - PITY.ssrSoftStart);
+    ssr = ssr + (1 - ssr) * Math.pow(k, 2);
   }
   const r = Math.random();
-  if (r < ur) return 'UR';
-  if (r < ur + 0.08) return 'SSR';
-  if (r < ur + 0.08 + 0.20) return 'SR';
-  if (r < ur + 0.08 + 0.20 + 0.35) return 'R';
-  return 'N';
+  if (r < ssr) return 'SSR';
+  if (r < ssr + RARITY.SR.rate / 100) return 'SR';
+  return 'R';
 }
 
 function pickCard(rarity, poolId) {
@@ -443,10 +471,8 @@ function pickCard(rarity, poolId) {
 function rollPlan(poolId) {
   const rarity = pickRarity();
   const card = pickCard(rarity, poolId);
-  state.pity.ur++;
   state.pity.ssr++;
-  if (rarity === 'UR') { state.pity.ur = 0; state.pity.ssr = 0; }
-  else if (rarity === 'SSR') { state.pity.ssr = 0; }
+  if (rarity === 'SSR') { state.pity.ssr = 0; }
   state.totalPulls++;
   return { card, rarity, pool: poolId };
 }
@@ -488,9 +514,39 @@ function doPull(kind) {
   } else {
     const plans = [];
     for (let i = 0; i < 10; i++) plans.push(rollPlan(currentPool));
-    if (!plans.some((p) => RARITY[p.rarity].order >= 3)) {
-      plans[9] = { card: pickCard('SR', currentPool), rarity: 'SR', pool: currentPool };
+
+    // 约束十连：必得 1~2 张 SSR，其余以 R 银卡为主 + 少量 SR 金闪
+    let ssrIdx = plans.map((p, i) => (p.rarity === 'SSR' ? i : -1)).filter((i) => i >= 0);
+    if (ssrIdx.length === 0) {
+      const k = Math.floor(Math.random() * plans.length);
+      plans[k] = { card: pickCard('SSR', currentPool), rarity: 'SSR', pool: currentPool };
+    } else if (ssrIdx.length > PITY.tenMaxSSR) {
+      // 随机打乱后只保留前 2 张 SSR，多余降级为 R（75%）或 SR（25%）
+      for (let i = ssrIdx.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [ssrIdx[i], ssrIdx[j]] = [ssrIdx[j], ssrIdx[i]];
+      }
+      for (let t = PITY.tenMaxSSR; t < ssrIdx.length; t++) {
+        const idx = ssrIdx[t];
+        const fallback = Math.random() < 0.25 ? 'SR' : 'R';
+        plans[idx] = { card: pickCard(fallback, currentPool), rarity: fallback, pool: currentPool };
+      }
     }
+    // 保证至少有少量 SR（若全为 R+SSR 且 R 超过 3 张，将 1 张 R 调整为 SR）
+    const hasSR = plans.some((p) => p.rarity === 'SR');
+    const rIdx = plans.map((p, i) => (p.rarity === 'R' ? i : -1)).filter((i) => i >= 0);
+    if (!hasSR && rIdx.length > 3) {
+      const k = rIdx[Math.floor(Math.random() * rIdx.length)];
+      plans[k] = { card: pickCard('SR', currentPool), rarity: 'SR', pool: currentPool };
+    }
+    // 根据最终结果校准 SSR 保底计数
+    let tailNonSSR = 0;
+    for (let i = plans.length - 1; i >= 0; i--) {
+      if (plans[i].rarity === 'SSR') break;
+      tailNonSSR++;
+    }
+    state.pity.ssr = tailNonSSR;
+
     results = plans.map(applyPlan);
   }
   bumpTask('pull', 1);
@@ -548,14 +604,14 @@ function renderGacha() {
   if (pity) {
     pity.innerHTML =
       '<div class="pity-row">' +
-        '<div class="pity-label"><span class="pity-tag ur">UR</span>神话保底</div>' +
-        '<div class="pity-bar ur"><i style="width:' + Math.min(100, (p.ur / PITY.ur) * 100) + '%"></i></div>' +
-        '<div class="pity-val"><b>' + Math.max(0, PITY.ur - p.ur) + '</b> 抽</div>' +
-      '</div>' +
-      '<div class="pity-row">' +
-        '<div class="pity-label"><span class="pity-tag ssr">SSR</span>传说保底</div>' +
+        '<div class="pity-label"><span class="pity-tag ssr">SSR</span>10抽保底</div>' +
         '<div class="pity-bar ssr"><i style="width:' + Math.min(100, (p.ssr / PITY.ssr) * 100) + '%"></i></div>' +
         '<div class="pity-val"><b>' + Math.max(0, PITY.ssr - p.ssr) + '</b> 抽</div>' +
+      '</div>' +
+      '<div class="pity-row">' +
+        '<div class="pity-label"><span class="pity-tag sr">十连</span>SSR上限</div>' +
+        '<div class="pity-bar sr"><i style="width:100%"></i></div>' +
+        '<div class="pity-val"><b>1~2 张</b></div>' +
       '</div>';
   }
 
@@ -582,7 +638,7 @@ function renderGacha() {
       const item = document.createElement('div');
       item.className = 'pc-item';
       item.appendChild(CardView.el(card, {
-        size: 'sm', lite: true, stars: own ? own.star : 0,
+        size: 'sm', lite: true, stars: own ? own.star : 0, level: own ? own.level : null,
         style: '--cw:96px;--fs:10px',
       }));
       strip.appendChild(item);
@@ -601,11 +657,9 @@ function clearStageTimers() {
 
 function rarityColors(r) {
   switch (r) {
-    case 'UR': return ['255,95,162', '94,231,255', '255,209,102', '167,139,250', '255,255,255'];
-    case 'SSR': return ['255,209,102', '255,233,168', '255,95,162', '255,255,255'];
-    case 'SR': return ['167,139,250', '240,171,252', '125,249,255', '255,255,255'];
-    case 'R': return ['94,231,255', '165,243,252', '255,255,255'];
-    default: return ['200,210,230', '255,255,255'];
+    case 'SSR': return ['255,209,102', '255,110,199', '94,231,255', '255,255,255'];
+    case 'SR':  return ['255,209,102', '245,158,11', '255,244,194', '255,255,255'];
+    default:    return ['216,226,240', '255,209,102', '255,255,255'];
   }
 }
 
@@ -616,32 +670,104 @@ function topRarity(results) {
 function playGacha(kind, results, poolId) {
   const stage = document.getElementById('gacha-stage');
   const content = document.getElementById('gs-content');
+  const hint = document.getElementById('gs-hint');
   if (!stage || !content) return;
   const top = topRarity(results);
   clearStageTimers();
   Fx.clearBurst();
   content.innerHTML = '';
   stage.dataset.rarity = top;
-  stage.dataset.phase = 'charge';
+  stage.dataset.phase = 'back';
   stage.classList.add('active');
   stage.setAttribute('aria-hidden', 'false');
-  stageState = { active: true, phase: 'charge', kind, results, poolId };
+  stageState = { active: true, phase: 'back', kind, results, poolId };
+  if (hint) hint.textContent = '金光汇聚中 · 轻触跳过';
+
+  const cardNodes = [];
+  if (kind === 'single') {
+    const res = results[0];
+    const own = state.owned[res.card.id];
+    const wrap = document.createElement('div');
+    wrap.className = 'res-single is-intro';
+    const cardEl = CardView.el(res.card, {
+      size: 'lg', interactive: false, idle: false, flippable: true, faceDown: true,
+      stars: own ? own.star : 1,
+      level: own ? own.level : 1,
+      style: '--cw:252px;--fs:17px',
+    });
+    wrap.appendChild(cardEl);
+    content.appendChild(wrap);
+    cardNodes.push({ el: cardEl, res, cell: wrap });
+  } else {
+    const box = document.createElement('div');
+    box.className = 'res-box is-intro';
+    const grid = document.createElement('div');
+    grid.className = 'res-ten';
+    results.forEach((res, i) => {
+      const own = state.owned[res.card.id];
+      const cell = document.createElement('div');
+      cell.className = 'res-cell is-intro';
+      cell.style.setProperty('--i', i);
+      const cardEl = CardView.el(res.card, {
+        size: 'xs', lite: true, flippable: true, faceDown: true,
+        stars: own ? own.star : 1,
+        level: own ? own.level : 1,
+        style: '--fs:11px',
+      });
+      cell.appendChild(cardEl);
+      grid.appendChild(cell);
+      cardNodes.push({ el: cardEl, res, cell });
+    });
+    box.appendChild(grid);
+    content.appendChild(box);
+  }
+
   SFX.open();
-  SFX.charge(top);
+
+  // Phase 2: Gold shake
   stageTimers.push(setTimeout(() => {
-    stage.dataset.phase = 'burst';
-    stageState.phase = 'burst';
+    stage.dataset.phase = 'shake';
+    stageState.phase = 'shake';
+    SFX.shake();
+    cardNodes.forEach(({ el }) => el.classList.add('is-shaking'));
+  }, 420));
+
+  // Phase 3: Gold explosion + 3D flip to front
+  stageTimers.push(setTimeout(() => {
+    stage.dataset.phase = 'explode';
+    stageState.phase = 'explode';
     SFX.burst();
     try {
-      Fx.burst(rarityColors(top), {
-        count: kind === 'ten' ? 95 : 135,
-        power: top === 'UR' ? 1.35 : 1,
+      Fx.burst(['255,209,102', '255,240,180', ...rarityColors(top)], {
+        count: kind === 'ten' ? 140 : 170,
+        power: top === 'SSR' ? 1.38 : 1.12,
       });
     } catch (err) {
       console.warn('burst fx failed', err);
     }
-    stageTimers.push(setTimeout(() => showResult(kind, results), 430));
-  }, 1250));
+
+    if (kind === 'single') {
+      const node = cardNodes[0];
+      node.el.classList.remove('is-shaking');
+      node.el.classList.add('is-exploding', 'is-flipping');
+      requestAnimationFrame(() => node.el.classList.remove('is-flipped'));
+      SFX.reveal(results[0].rarity);
+      stageTimers.push(setTimeout(() => showResult(kind, results), 720));
+    } else {
+      cardNodes.forEach((node, idx) => {
+        stageTimers.push(setTimeout(() => {
+          node.el.classList.remove('is-shaking');
+          node.el.classList.add('is-exploding', 'is-flipping');
+          node.el.classList.remove('is-flipped');
+          SFX.flip();
+          if (idx === cardNodes.length - 1) {
+            SFX.reveal(top);
+          }
+        }, idx * 65));
+      });
+      stageTimers.push(setTimeout(() => showResult(kind, results), cardNodes.length * 65 + 640));
+    }
+  }, 1260));
 }
 
 function showResult(kind, results) {
@@ -654,18 +780,19 @@ function showResult(kind, results) {
   content.innerHTML = '';
   if (kind === 'single') renderSingleResult(content, results[0]);
   else renderTenResult(content, results);
-  SFX.reveal(topRarity(results));
   refreshAll();
 }
 
 function renderSingleResult(host, res) {
   const card = res.card;
   const r = RARITY[res.rarity];
+  const own = state.owned[card.id];
   const wrap = document.createElement('div');
   wrap.className = 'res-single';
   wrap.appendChild(CardView.el(card, {
-    size: 'lg', interactive: true, idle: true,
-    stars: state.owned[card.id] ? state.owned[card.id].star : 1,
+    size: 'lg', interactive: true, idle: true, flippable: true,
+    stars: own ? own.star : 1,
+    level: own ? own.level : 1,
     style: '--cw:252px;--fs:17px',
   }));
   const tag = document.createElement('div');
@@ -690,12 +817,14 @@ function renderTenResult(host, results) {
   const grid = document.createElement('div');
   grid.className = 'res-ten';
   results.forEach((res, i) => {
+    const own = state.owned[res.card.id];
     const cell = document.createElement('div');
     cell.className = 'res-cell';
     cell.style.setProperty('--i', i);
     cell.appendChild(CardView.el(res.card, {
       size: 'xs', lite: true,
-      stars: state.owned[res.card.id] ? state.owned[res.card.id].star : 1,
+      stars: own ? own.star : 1,
+      level: own ? own.level : 1,
       style: '--fs:11px',
     }));
     const badge = document.createElement('span');
@@ -733,7 +862,9 @@ function closeStage() {
   refreshAll();
 }
 
-/* ---------------- 10. BOOK ---------------- */
+/* ---------------- 10. COLLECTION (卡集) ---------------- */
+let bookFilter = 'ALL';
+
 function renderBook() {
   const owned = ownedCount();
   const total = CARDS.length;
@@ -749,51 +880,110 @@ function renderBook() {
     ring.style.strokeDashoffset = String(C * (1 - owned / total));
   }
 
+  const filterHost = document.getElementById('book-filter');
+  if (filterHost) {
+    const filters = [
+      { key: 'ALL', label: '全部 (' + owned + ')' },
+      { key: 'SSR', label: 'SSR 彩金' },
+      { key: 'SR',  label: 'SR 金闪' },
+      { key: 'R',   label: 'R 银卡' },
+    ];
+    filterHost.innerHTML = filters.map((f) =>
+      '<button class="bf-pill' + (bookFilter === f.key ? ' active' : '') + '" data-action="book-filter" data-filter="' + f.key + '">' + f.label + '</button>'
+    ).join('');
+  }
+
   const host = document.getElementById('book-series');
   if (!host) return;
   host.innerHTML = '';
+
+  const ownedCards = CARDS
+    .filter((c) => state.owned[c.id] && (bookFilter === 'ALL' || c.rarity === bookFilter))
+    .sort((a, b) => {
+      const rDiff = RARITY[b.rarity].order - RARITY[a.rarity].order;
+      if (rDiff !== 0) return rDiff;
+      const oa = state.owned[a.id], ob = state.owned[b.id];
+      return cardPower(b, ob.star, ob.level) - cardPower(a, oa.star, oa.level);
+    });
+
+  const colSection = document.createElement('div');
+  colSection.className = 'series-block';
+  colSection.innerHTML =
+    '<div class="series-head">' +
+      '<div class="sh-left">' +
+        '<span class="sh-dot" style="background:#7df9ff;color:#7df9ff"></span>' +
+        '<div><h3>我的闪卡合集</h3><em>MY FLASH COLLECTION</em></div>' +
+      '</div>' +
+      '<span class="bf-count">点击卡牌查看详情与养成</span>' +
+    '</div>';
+
+  if (ownedCards.length) {
+    const grid = document.createElement('div');
+    grid.className = 'book-grid';
+    ownedCards.forEach((card) => {
+      const own = state.owned[card.id];
+      const cell = document.createElement('div');
+      cell.className = 'book-cell';
+      cell.dataset.action = 'open-detail';
+      cell.dataset.card = card.id;
+      cell.appendChild(CardView.el(card, {
+        size: 'xs', lite: true, stars: own.star, level: own.level || 1,
+      }));
+      const nm = document.createElement('div');
+      nm.className = 'cell-name';
+      nm.textContent = card.name + ' · Lv.' + (own.level || 1);
+      cell.appendChild(nm);
+      const stEl = document.createElement('div');
+      stEl.className = 'cell-star';
+      stEl.textContent = '★'.repeat(own.star);
+      cell.appendChild(stEl);
+      grid.appendChild(cell);
+    });
+    colSection.appendChild(grid);
+  } else {
+    const empty = document.createElement('div');
+    empty.className = 'book-empty glass';
+    empty.innerHTML =
+      '<p>' + (owned === 0 ? '你还没有获得闪光宝贝，快去卡池召唤你的第一张闪卡吧！' : '该稀有度下暂时还没有闪卡') + '</p>' +
+      (owned === 0 ? '<button class="btn btn-primary btn-sm" data-action="go-gacha">前往卡池抽卡</button>' : '');
+    colSection.appendChild(empty);
+  }
+  host.appendChild(colSection);
+
+  /* 系列羁绊收集奖励（精简展示） */
+  const bonusWrap = document.createElement('div');
+  bonusWrap.className = 'series-block';
+  bonusWrap.innerHTML =
+    '<div class="series-head">' +
+      '<div class="sh-left">' +
+        '<span class="sh-dot" style="background:#ffd166;color:#ffd166"></span>' +
+        '<div><h3>系列羁绊奖励</h3><em>SERIES BONUS</em></div>' +
+      '</div>' +
+    '</div>';
+  const bonusList = document.createElement('div');
+  bonusList.className = 'book-bonus-list';
   Object.values(SERIES).forEach((s) => {
     const cards = seriesCards(s.id);
     const got = seriesOwned(s.id);
     const complete = got === cards.length;
     const claimed = !!state.seriesClaimed[s.id];
-    const block = document.createElement('div');
-    block.className = 'series-block';
     let btnCls = 'series-reward';
     let btnHtml = '集齐 ' + got + '/' + cards.length;
     let disabled = true;
     if (claimed) { btnCls += ' done'; btnHtml = '<svg><use href="#i-check"/></svg>已领取'; }
     else if (complete) { btnCls += ' ready'; btnHtml = '<svg><use href="#i-gift"/></svg>领取奖励'; disabled = false; }
-    block.innerHTML =
-      '<div class="series-head">' +
-        '<div class="sh-left">' +
-          '<span class="sh-dot" style="background:' + s.color + ';color:' + s.color + '"></span>' +
-          '<div><h3>' + s.name + '</h3><em>' + s.en + '</em></div>' +
-        '</div>' +
-        '<button class="' + btnCls + '" data-action="claim-series" data-series="' + s.id + '"' + (disabled ? ' disabled' : '') + '>' + btnHtml + '</button>' +
+    const row = document.createElement('div');
+    row.className = 'book-bonus-row glass';
+    row.innerHTML =
+      '<div class="bbr-info">' +
+        '<b>' + s.name + '</b>' +
+        '<span>' + s.desc + ' · ' + rewardText(s.reward) + '</span>' +
       '</div>' +
-      '<p class="series-desc">' + s.desc + ' · 集齐奖励：' + rewardText(s.reward) + '</p>';
-
-    const grid = document.createElement('div');
-    grid.className = 'book-grid';
-    cards.forEach((card) => {
-      const own = state.owned[card.id];
-      const cell = document.createElement('div');
-      cell.className = 'book-cell' + (own ? '' : ' locked');
-      cell.dataset.action = own ? 'open-detail' : 'locked-card';
-      cell.dataset.card = card.id;
-      cell.appendChild(CardView.el(card, {
-        size: 'xs', lite: true, locked: !own, stars: own ? own.star : 0,
-      }));
-      const nm = document.createElement('div');
-      nm.className = 'cell-name';
-      nm.textContent = own ? card.name : '？？？';
-      cell.appendChild(nm);
-      grid.appendChild(cell);
-    });
-    block.appendChild(grid);
-    host.appendChild(block);
+      '<button class="' + btnCls + '" data-action="claim-series" data-series="' + s.id + '"' + (disabled ? ' disabled' : '') + '>' + btnHtml + '</button>';
+    bonusList.appendChild(row);
   });
+  bonusWrap.appendChild(bonusList);
+  host.appendChild(bonusWrap);
 }
 
 function claimSeries(sid) {
@@ -814,30 +1004,65 @@ function openDetail(cardId, opts = {}) {
   const preview = !!opts.preview;
   const r = RARITY[card.rarity];
   const star = own ? own.star : (preview ? 5 : 0);
+  const level = own ? (own.level || 1) : (preview ? 50 : 1);
   const shards = state.shards[cardId] || 0;
+
+  let levelBox = '';
+  if (own) {
+    if (level >= LEVEL_MAX) {
+      levelBox =
+        '<div class="detail-star-box">' +
+          '<div class="dsb-head"><span>等级培养</span><span class="dsb-lv">Lv.' + level + ' / ' + LEVEL_MAX + '</span></div>' +
+          '<div class="dsb-cost"><span class="c-item ok">已达最高等级 · 战力全开</span></div>' +
+        '</div>';
+    } else {
+      const lvCost1 = levelUpCost(level).starlight;
+      let lvCost5 = 0;
+      const steps5 = Math.min(5, LEVEL_MAX - level);
+      for (let i = 0; i < steps5; i++) lvCost5 += levelUpCost(level + i).starlight;
+      const can1 = state.starlight >= lvCost1;
+      const can5 = state.starlight >= lvCost5;
+      const gain1 = cardPower(card, own.star, level + 1) - cardPower(card, own.star, level);
+      levelBox =
+        '<div class="detail-star-box">' +
+          '<div class="dsb-head"><span>等级培养</span><span class="dsb-lv">Lv.' + level + ' / ' + LEVEL_MAX + '</span></div>' +
+          '<div class="dsb-cost">' +
+            '<span class="c-item ' + (can1 ? 'ok' : 'no') + '">星辉 ' + state.starlight + ' / ' + lvCost1 + '</span>' +
+            '<span class="c-item">每级魅力 +' + gain1 + '</span>' +
+          '</div>' +
+          '<div class="dsb-actions">' +
+            '<button class="btn ' + (can1 ? 'btn-primary' : 'btn-ghost') + '" data-action="levelup" data-card="' + card.id + '" data-steps="1"' + (can1 ? '' : ' disabled') + '>升级 +1（✦' + lvCost1 + '）</button>' +
+            (steps5 > 1 ? '<button class="btn ' + (can5 ? 'btn-gold' : 'btn-ghost') + '" data-action="levelup" data-card="' + card.id + '" data-steps="' + steps5 + '"' + (can5 ? '' : ' disabled') + '>连升 +' + steps5 + '（✦' + lvCost5 + '）</button>' : '') +
+          '</div>' +
+        '</div>';
+    }
+  }
 
   let starBox = '';
   if (own) {
     if (own.star >= STAR_MAX) {
       starBox =
         '<div class="detail-star-box">' +
-          '<div class="dsb-head"><span>升星养成</span><span class="dsb-stars">★★★★★</span></div>' +
+          '<div class="dsb-head"><span>星级突破</span><span class="dsb-stars">★★★★★</span></div>' +
           '<div class="dsb-cost"><span class="c-item ok">已达最高星级 · 光效全开</span></div>' +
         '</div>';
     } else {
       const cost = STAR_COST[own.star];
-      const okShard = shards >= cost.shard;
-      const okStar = state.starlight >= cost.starlight;
-      const can = okShard && okStar;
+      const useShard = shards >= cost.shard;
+      const needStarlight = useShard ? cost.shardStarlight : cost.starlight;
+      const okStar = state.starlight >= needStarlight;
+      const gain = cardPower(card, own.star + 1, level) - cardPower(card, own.star, level);
       starBox =
         '<div class="detail-star-box">' +
-          '<div class="dsb-head"><span>升星养成</span><span class="dsb-stars">' + '★'.repeat(own.star) + '☆'.repeat(STAR_MAX - own.star) + '</span></div>' +
+          '<div class="dsb-head"><span>星级突破</span><span class="dsb-stars">' + '★'.repeat(own.star) + '☆'.repeat(STAR_MAX - own.star) + '</span></div>' +
           '<div class="dsb-cost">' +
-            '<span class="c-item ' + (okShard ? 'ok' : 'no') + '">碎片 ' + shards + ' / ' + cost.shard + '</span>' +
-            '<span class="c-item ' + (okStar ? 'ok' : 'no') + '">星辉 ' + state.starlight + ' / ' + cost.starlight + '</span>' +
+            (useShard
+              ? '<span class="c-item ok">碎片折抵 ' + shards + ' / ' + cost.shard + '</span>'
+              : '<span class="c-item">自主升星（全额星辉）</span>') +
+            '<span class="c-item ' + (okStar ? 'ok' : 'no') + '">星辉 ' + state.starlight + ' / ' + needStarlight + '</span>' +
           '</div>' +
           '<div class="dsb-actions">' +
-            '<button class="btn ' + (can ? 'btn-primary' : 'btn-ghost') + '" data-action="starup" data-card="' + card.id + '"' + (can ? '' : ' disabled') + '>升星 · 魅力 +' + (cardPower(card, own.star + 1) - cardPower(card, own.star)) + '</button>' +
+            '<button class="btn ' + (okStar ? 'btn-primary' : 'btn-ghost') + '" data-action="starup" data-card="' + card.id + '"' + (okStar ? '' : ' disabled') + '>升至 ' + (own.star + 1) + ' 星 · 魅力 +' + gain + '</button>' +
           '</div>' +
         '</div>';
     }
@@ -848,14 +1073,17 @@ function openDetail(cardId, opts = {}) {
   const html =
     '<div class="detail-top">' +
       '<div class="detail-card-wrap"></div>' +
+      '<button class="btn btn-ghost btn-sm detail-flip-btn" data-action="flip-detail-card">翻转查看统一卡背</button>' +
       '<div class="detail-rarity" style="background:linear-gradient(120deg,' + r.color2 + ',' + r.color + ');color:#140a20">' + r.key + ' · ' + r.name + '</div>' +
       '<div class="detail-name">' + card.name + '<small>' + card.title + '</small></div>' +
       '<p class="detail-quote">' + card.quote + '</p>' +
-      '<div class="detail-stats">' +
-        '<div class="ds-cell"><span>魅力值</span><b class="gold">' + cardPower(card, star || 1) + '</b></div>' +
+      '<div class="detail-stats detail-stats-4">' +
+        '<div class="ds-cell"><span>魅力值</span><b class="gold">' + cardPower(card, star || 1, level) + '</b></div>' +
+        '<div class="ds-cell"><span>等级</span><b>Lv.' + (own ? level : (preview ? 50 : '-')) + '</b></div>' +
         '<div class="ds-cell"><span>星级</span><b>' + (own ? own.star : (preview ? 5 : '-')) + ' / 5</b></div>' +
-        '<div class="ds-cell"><span>持有</span><b>' + (own ? own.count : 0) + '</b></div>' +
+        '<div class="ds-cell"><span>碎片</span><b>' + shards + '</b></div>' +
       '</div>' +
+      levelBox +
       starBox +
       '<p class="detail-quote" style="margin-top:14px;font-style:normal;font-size:11px;color:rgba(246,243,255,.42)">' + card.intro + '</p>' +
     '</div>';
@@ -864,13 +1092,38 @@ function openDetail(cardId, opts = {}) {
   const wrap = $('.detail-card-wrap');
   if (wrap) {
     wrap.appendChild(CardView.el(card, {
-      size: 'lg', interactive: true, idle: true,
+      size: 'lg', interactive: true, idle: true, flippable: true,
       stars: star,
+      level: own || preview ? level : null,
       locked: !own && !preview,
-      style: '--cw:250px;--fs:17px',
+      style: '--cw:240px;--fs:17px',
     }));
   }
   if (own) bumpTask('view', 1);
+}
+
+function levelUp(cardId, steps = 1) {
+  const own = state.owned[cardId];
+  if (!own) return;
+  const curLv = own.level || 1;
+  if (curLv >= LEVEL_MAX) return;
+  const actualSteps = Math.min(Math.max(1, Number(steps) || 1), LEVEL_MAX - curLv);
+  let totalCost = 0;
+  for (let i = 0; i < actualSteps; i++) {
+    totalCost += levelUpCost(curLv + i).starlight;
+  }
+  if (state.starlight < totalCost) {
+    SFX.error();
+    toast('星辉不足：需要星辉 ' + totalCost, 'warn', 'star4');
+    return;
+  }
+  state.starlight -= totalCost;
+  own.level = curLv + actualSteps;
+  save();
+  SFX.starup();
+  toast(CARD_MAP[cardId].name + ' 升至 Lv.' + own.level + '！', 'good', 'star4');
+  refreshAll();
+  openDetail(cardId);
 }
 
 function starUp(cardId) {
@@ -878,13 +1131,15 @@ function starUp(cardId) {
   if (!own || own.star >= STAR_MAX) return;
   const cost = STAR_COST[own.star];
   const shards = state.shards[cardId] || 0;
-  if (shards < cost.shard || state.starlight < cost.starlight) {
+  const useShard = shards >= cost.shard;
+  const needStarlight = useShard ? cost.shardStarlight : cost.starlight;
+  if (state.starlight < needStarlight) {
     SFX.error();
-    toast('材料不足：需要该卡碎片 ' + cost.shard + ' 个与星辉 ' + cost.starlight, 'warn', 'star4');
+    toast('星辉不足：需要星辉 ' + needStarlight, 'warn', 'star4');
     return;
   }
-  state.shards[cardId] = shards - cost.shard;
-  state.starlight -= cost.starlight;
+  if (useShard) state.shards[cardId] = shards - cost.shard;
+  state.starlight -= needStarlight;
   own.star++;
   bumpTask('star', 1);
   save();
@@ -1372,7 +1627,7 @@ function closeModal() {
 }
 
 function openRates() {
-  const rows = ['UR', 'SSR', 'SR', 'R', 'N'].map((k) => {
+  const rows = ['SSR', 'SR', 'R'].map((k) => {
     const r = RARITY[k];
     return '<div class="rate-row">' +
       '<span class="rr-tag" style="background:linear-gradient(120deg,' + r.color2 + ',' + r.color + ');color:#140a20">' + k + '</span>' +
@@ -1385,11 +1640,10 @@ function openRates() {
     '<div class="modal-sub">星辉常驻 / 月华限定 共享以下基础概率</div>' +
     '<div class="rate-table">' + rows + '</div>' +
     '<ul class="rule-list">' +
-      '<li>十连抽必得 SR 及以上稀有度 1 张。</li>' +
-      '<li>累计 60 抽必得 SSR 及以上，累计 180 抽必得 UR「光辉」。</li>' +
-      '<li>第 120 抽后 UR 概率逐抽提升，第 180 抽达到 100%。</li>' +
+      '<li>卡池默认以 R 银卡为主（75%）、少量 SR 金闪（20%）及 SSR 彩金流光（5%）。</li>' +
+      '<li>每 10 抽必得 SSR 彩金流光卡，且单次十连严格控制为 1 ~ 2 张 SSR。</li>' +
       '<li>「月华限定」卡池中，SSR「极光」占 SSR 出率的 50%。</li>' +
-      '<li>重复获得的卡牌转化为该卡碎片 ×1 与星辉，用于升星。</li>' +
+      '<li>重复获得的卡牌转化为该卡碎片 ×1 与星辉，也可直接消耗星辉自主升星与升级。</li>' +
       '<li>本页面为演示用概率说明，实际以游戏内公示为准。</li>' +
     '</ul>'
   );
@@ -1479,12 +1733,26 @@ function onAction(action, el) {
     case 'rates': openRates(); break;
     case 'history': openHistory(); break;
     case 'claim-series': claimSeries(el.dataset.series); break;
+    case 'book-filter':
+      bookFilter = el.dataset.filter || 'ALL';
+      SFX.tab();
+      renderBook();
+      break;
     case 'open-detail': openDetail(el.dataset.card); break;
     case 'locked-card':
       SFX.error();
       toast('这张宝贝还没有收集到，去卡池试试手气吧', 'info', 'lock');
       break;
     case 'starup': starUp(el.dataset.card); break;
+    case 'levelup': levelUp(el.dataset.card, el.dataset.steps); break;
+    case 'flip-detail-card': {
+      const cardEl = $('.detail-card-wrap .card');
+      if (cardEl) {
+        cardEl.classList.toggle('is-flipped');
+        SFX.flip();
+      }
+      break;
+    }
     case 'signin': doSignin(); break;
     case 'claim-task': claimTask(el.dataset.task); break;
     case 'claim-chest': claimChest(); break;

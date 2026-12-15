@@ -14,10 +14,10 @@ const CardView = (() => {
       if (item.hovering) return;
       const tt = t / 1000 + item.phase;
       const el = item.el;
-      el.style.setProperty('--ry', (Math.sin(tt * 0.62) * 3.4).toFixed(2) + 'deg');
-      el.style.setProperty('--rx', (Math.cos(tt * 0.5) * 2.6).toFixed(2) + 'deg');
-      el.style.setProperty('--mx', (50 + Math.cos(tt * 0.42) * 17).toFixed(1) + '%');
-      el.style.setProperty('--my', (44 + Math.sin(tt * 0.55) * 13).toFixed(1) + '%');
+      el.style.setProperty('--ry', (Math.sin(tt * 0.42) * 2.8).toFixed(2) + 'deg');
+      el.style.setProperty('--rx', (Math.cos(tt * 0.35) * 2.1).toFixed(2) + 'deg');
+      el.style.setProperty('--mx', (50 + Math.cos(tt * 0.28) * 14).toFixed(1) + '%');
+      el.style.setProperty('--my', (45 + Math.sin(tt * 0.34) * 11).toFixed(1) + '%');
     });
     idleRaf = requestAnimationFrame(idleTick);
   }
@@ -63,13 +63,48 @@ const CardView = (() => {
     if (idle) registerIdle(el);
   }
 
+  function backMarkup() {
+    return '<div class="card-back-art">' +
+      '<svg viewBox="0 0 200 300" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+        '<defs>' +
+          '<linearGradient id="cbGold" x1="0" y1="0" x2="1" y2="1">' +
+            '<stop offset="0%" stop-color="#fff4c8"/>' +
+            '<stop offset="45%" stop-color="#ffd166"/>' +
+            '<stop offset="100%" stop-color="#b87aff"/>' +
+          '</linearGradient>' +
+          '<radialGradient id="cbCore" cx="50%" cy="50%" r="50%">' +
+            '<stop offset="0%" stop-color="#fff9e6" stop-opacity="0.95"/>' +
+            '<stop offset="42%" stop-color="#ffd166" stop-opacity="0.45"/>' +
+            '<stop offset="100%" stop-color="#ffd166" stop-opacity="0"/>' +
+          '</radialGradient>' +
+        '</defs>' +
+        '<rect x="8" y="8" width="184" height="284" rx="14" fill="none" stroke="url(#cbGold)" stroke-width="1.6" stroke-opacity="0.72"/>' +
+        '<rect x="15" y="15" width="170" height="270" rx="10" fill="none" stroke="#7df9ff" stroke-width="0.9" stroke-opacity="0.32" stroke-dasharray="4 4"/>' +
+        '<circle cx="100" cy="150" r="68" fill="url(#cbCore)" opacity="0.55"/>' +
+        '<circle cx="100" cy="150" r="62" fill="none" stroke="url(#cbGold)" stroke-width="1.4" stroke-opacity="0.65"/>' +
+        '<circle cx="100" cy="150" r="46" fill="none" stroke="#7df9ff" stroke-width="1" stroke-opacity="0.45"/>' +
+        '<polygon points="100,92 150,150 100,208 50,150" fill="none" stroke="url(#cbGold)" stroke-width="1.2" stroke-opacity="0.55"/>' +
+        '<polygon points="100,104 139,150 100,196 61,150" fill="none" stroke="#ffffff" stroke-width="0.8" stroke-opacity="0.3"/>' +
+        '<path d="M100 112 C104 138 112 146 138 150 C112 154 104 162 100 188 C96 162 88 154 62 150 C88 146 96 138 100 112 Z" fill="url(#cbGold)"/>' +
+        '<circle cx="100" cy="48" r="10" fill="none" stroke="url(#cbGold)" stroke-width="1.1" stroke-opacity="0.65"/>' +
+        '<circle cx="100" cy="252" r="10" fill="none" stroke="url(#cbGold)" stroke-width="1.1" stroke-opacity="0.65"/>' +
+        '<path d="M26 32 L38 24 L30 36 Z M174 32 L162 24 L170 36 Z M26 268 L38 276 L30 264 Z M174 268 L162 276 L170 264 Z" fill="url(#cbGold)" opacity="0.72"/>' +
+        '<text x="100" y="232" text-anchor="middle" fill="#ffe9a8" fill-opacity="0.78" font-size="8.5" font-weight="800" letter-spacing="3.5">SHINING BABIES</text>' +
+      '</svg>' +
+    '</div>';
+  }
+
   function el(card, opt = {}) {
     const o = Object.assign({
-      size: 'md', locked: false, lite: false, stars: null,
-      interactive: false, idle: false, style: '', tilt: null,
+      size: 'md', locked: false, lite: false, stars: null, level: null,
+      interactive: false, idle: false, flippable: false, faceDown: false,
+      style: '', tilt: null,
     }, opt);
     const root = document.createElement('div');
-    root.className = 'card' + (o.locked ? ' is-locked' : '') + (o.interactive ? ' is-interactive' : '');
+    root.className = 'card' +
+      (o.locked ? ' is-locked' : '') +
+      (o.interactive ? ' is-interactive' : '') +
+      (o.faceDown ? ' is-flipped' : '');
     root.dataset.rarity = card.rarity;
     root.dataset.size = o.size;
     root.dataset.cardId = card.id;
@@ -80,9 +115,10 @@ const CardView = (() => {
     const stars = starCount > 0 ? '★'.repeat(Math.min(5, starCount)) : '';
     const name = o.locked ? '？？？' : card.name;
     const title = o.locked ? '' : card.title;
+    const lvHtml = (!o.locked && o.level != null) ? '<div class="card-lv">Lv.' + o.level + '</div>' : '';
 
-    root.innerHTML =
-      '<div class="card-3d">' +
+    const frontHtml =
+      '<div class="card-face card-front">' +
         '<div class="card-art"><img src="' + card.img + '" alt="' + card.name + '" draggable="false" loading="lazy"></div>' +
         '<div class="card-fx fx-prism"></div>' +
         '<div class="card-fx fx-holo"></div>' +
@@ -93,6 +129,7 @@ const CardView = (() => {
         '<div class="card-fx fx-vignette"></div>' +
         '<div class="card-rim"></div>' +
         '<div class="card-badge">' + card.rarity + '</div>' +
+        lvHtml +
         '<div class="card-info">' +
           '<div class="card-name"><span>' + name + '</span><span class="card-title">' + title + '</span><span class="card-stars">' + stars + '</span></div>' +
         '</div>' +
@@ -101,13 +138,19 @@ const CardView = (() => {
           : '') +
       '</div>';
 
+    const backHtml = (o.flippable || o.faceDown)
+      ? '<div class="card-face card-back">' + backMarkup() + '</div>'
+      : '';
+
+    root.innerHTML = '<div class="card-3d">' + frontHtml + backHtml + '</div>';
+
     if (o.interactive || o.idle) {
       attachTilt(root, Object.assign({ idle: o.idle, max: o.tilt || 13 }, {}));
     }
     return root;
   }
 
-  return { el, attachTilt };
+  return { el, attachTilt, backMarkup };
 })();
 
 /* =========================================================

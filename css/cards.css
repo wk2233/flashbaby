@@ -44,11 +44,9 @@
 .card[data-size="xl"]{ --cw: 280px; --fs: 19px; --rad: 20px; }
 
 /* ---------- rarity palette ---------- */
-.card[data-rarity="N"]  { --c1:#9aa7bd; --c2:#e6ecf7; --glow: rgba(154,167,189,.32); }
-.card[data-rarity="R"]  { --c1:#3fb8f5; --c2:#a5f3fc; --glow: rgba(63,184,245,.5); }
-.card[data-rarity="SR"] { --c1:#a26bff; --c2:#f0abfc; --glow: rgba(162,107,255,.62); }
-.card[data-rarity="SSR"]{ --c1:#ffb300; --c2:#ffe9a8; --glow: rgba(255,179,0,.72); }
-.card[data-rarity="UR"] { --c1:#ff4d8d; --c2:#7df9ff; --glow: rgba(255,77,141,.8); }
+.card[data-rarity="R"]  { --c1:#b8c4d4; --c2:#eef3fa; --glow: rgba(190,202,222,.16); }
+.card[data-rarity="SR"] { --c1:#f59e0b; --c2:#fff1b8; --glow: rgba(255,196,61,.68); }
+.card[data-rarity="SSR"]{ --c1:#ffd166; --c2:#ff7ad9; --glow: rgba(255,204,92,.88); }
 
 /* ---------- outer aura ---------- */
 .card::before{
@@ -61,30 +59,80 @@
   transition: opacity .4s;
   pointer-events: none;
 }
-.card[data-rarity="SR"]::before{ opacity:.42; }
-.card[data-rarity="SSR"]::before{ opacity:.68; animation: cardGlowPulse 3.4s ease-in-out infinite; }
-.card[data-rarity="UR"]::before{ opacity:.85; animation: cardGlowPulse 2.6s ease-in-out infinite; }
-@keyframes cardGlowPulse{ 0%,100%{ opacity:.5; } 50%{ opacity:.95; } }
+.card[data-rarity="SR"]::before{ opacity:.34; animation: cardGlowPulse 6.5s ease-in-out infinite; }
+.card[data-rarity="SSR"]::before{ opacity:.58; animation: cardGlowPulse 5.6s ease-in-out infinite; }
+@keyframes cardGlowPulse{ 0%,100%{ opacity:.34; } 50%{ opacity:.68; } }
 
-/* ---------- 3d body ---------- */
+/* ---------- 3d body & flippable faces ---------- */
 .card-3d{
   position:absolute; inset:0; z-index:1;
   border-radius: var(--rad);
-  overflow: hidden;
   transform-style: preserve-3d;
   transform: rotateX(var(--rx)) rotateY(var(--ry));
-  transition: transform .2s ease-out;
+  transition: transform .42s cubic-bezier(.22,.85,.32,1);
   will-change: transform;
+  box-shadow:
+    0 10px 26px rgba(0,0,0,.52),
+    0 0 0 1px rgba(255,255,255,.14);
+}
+.card.is-tilting .card-3d{
+  transition: transform .12s ease-out;
+}
+.card.is-flipped .card-3d{
+  transform: rotateX(var(--rx)) rotateY(calc(var(--ry) + 180deg));
+  transition: transform .72s cubic-bezier(.2,.88,.28,1.06);
+}
+.card.is-flipping .card-3d{
+  transition: transform .72s cubic-bezier(.18,.9,.24,1.08);
+}
+
+.card-face{
+  position:absolute; inset:0;
+  border-radius: inherit;
+  overflow: hidden;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
   background: #0c0820;
   box-shadow:
-    0 10px 26px rgba(0,0,0,.5),
     inset 0 0 0 1px rgba(255,255,255,.18),
-    inset 0 1px 0 rgba(255,255,255,.3);
+    inset 0 1px 0 rgba(255,255,255,.32);
   isolation: isolate;
+}
+.card-front{
+  transform: rotateY(0deg);
+}
+.card-back{
+  transform: rotateY(180deg);
+  background:
+    radial-gradient(120% 90% at 50% 18%, rgba(255,209,102,.18), transparent 55%),
+    radial-gradient(110% 80% at 50% 85%, rgba(125,249,255,.16), transparent 60%),
+    linear-gradient(160deg, #1b1142 0%, #0d0724 52%, #1d0e3c 100%);
+  display:flex; align-items:center; justify-content:center;
+}
+.card-back-art{
+  position:absolute; inset:0;
+  display:flex; align-items:center; justify-content:center;
+  padding:7%;
+}
+.card-back-art svg{
+  width:100%; height:100%;
+  display:block;
+  filter:drop-shadow(0 0 10px rgba(255,209,102,.32));
+}
+.card-back::after{
+  content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none;
+  background:linear-gradient(135deg, rgba(255,255,255,.18) 0%, transparent 32%, transparent 68%, rgba(255,209,102,.14) 100%);
+  box-shadow:inset 0 0 0 2px rgba(255,209,102,.32), inset 0 1px 0 rgba(255,255,255,.45);
 }
 
 /* ---------- art ---------- */
 .card-art{ position:absolute; inset:0; z-index:1; }
+.card[data-rarity="R"] .card-front{
+  background: linear-gradient(155deg, #d7dfe9 0%, #8d99ac 48%, #475266 100%);
+}
+.card[data-rarity="R"] .card-art{
+  background: radial-gradient(95% 80% at 50% 25%, rgba(244,248,255,.32), rgba(130,145,170,.16) 65%, rgba(28,34,48,.55));
+}
 .card-art img{
   width:100%; height:100%;
   object-fit: cover;
@@ -93,6 +141,10 @@
   -webkit-user-drag: none;
   user-select: none;
   pointer-events: none;
+}
+.card[data-rarity="R"] .card-art img{
+  filter: saturate(.92) contrast(1.02) brightness(1.01);
+  mix-blend-mode: normal;
 }
 
 /* ---------- fx base ---------- */
@@ -105,16 +157,16 @@
 /* 1. rotating prism */
 .fx-prism{
   background: conic-gradient(from var(--prism-angle) at var(--mx) var(--my),
-    rgba(255,60,140,.62) 0deg,
-    rgba(255,170,40,.62) 52deg,
-    rgba(255,246,90,.62) 104deg,
-    rgba(60,255,180,.62) 156deg,
-    rgba(50,180,255,.62) 208deg,
-    rgba(150,80,255,.62) 260deg,
-    rgba(255,60,140,.62) 360deg);
+    rgba(255,60,140,.42) 0deg,
+    rgba(255,170,40,.42) 52deg,
+    rgba(255,246,90,.42) 104deg,
+    rgba(60,255,180,.42) 156deg,
+    rgba(50,180,255,.42) 208deg,
+    rgba(150,80,255,.42) 260deg,
+    rgba(255,60,140,.42) 360deg);
   mix-blend-mode: color-dodge;
-  filter: blur(10px) saturate(1.5);
-  animation: prismSpin 9s linear infinite;
+  filter: blur(14px) saturate(1.32);
+  animation: prismSpin 16s linear infinite;
   z-index:2;
 }
 @keyframes prismSpin{ to{ --prism-angle: 360deg; } }
@@ -124,41 +176,41 @@
   background-image:
     repeating-linear-gradient(112deg,
       rgba(255,255,255,0) 0%,
-      rgba(255,90,170,.36) 5%,
-      rgba(255,226,90,.36) 10%,
-      rgba(90,255,205,.36) 15%,
-      rgba(90,190,255,.36) 20%,
-      rgba(190,100,255,.36) 25%,
+      rgba(255,90,170,.28) 5%,
+      rgba(255,226,90,.28) 10%,
+      rgba(90,255,205,.28) 15%,
+      rgba(90,190,255,.28) 20%,
+      rgba(190,100,255,.28) 25%,
       rgba(255,255,255,0) 30%);
   background-size: 260% 260%;
   background-position: var(--mx) var(--my);
   mix-blend-mode: color-dodge;
-  transition: opacity .4s;
+  transition: opacity .6s;
   z-index:3;
 }
 
 /* 3. sweeping shine */
 .fx-shine{
   position:absolute; top:-30%; bottom:-30%; left:0; right:auto;
-  width: 52%;
+  width: 56%;
   background: linear-gradient(90deg,
     rgba(255,255,255,0) 0%,
-    rgba(255,255,255,.72) 42%,
-    rgba(255,255,255,.95) 50%,
-    rgba(255,255,255,.72) 58%,
+    rgba(255,255,255,.44) 40%,
+    rgba(255,255,255,.68) 50%,
+    rgba(255,255,255,.44) 60%,
     rgba(255,255,255,0) 100%);
   transform: translateX(-240%) skewX(-20deg);
   mix-blend-mode: screen;
-  filter: blur(3px);
-  opacity: .85;
-  animation: cardSweep 4.4s cubic-bezier(.45,.05,.3,1) infinite;
+  filter: blur(5px);
+  opacity: .56;
+  animation: cardSweep 7.2s cubic-bezier(.45,.05,.3,1) infinite;
   will-change: transform;
   z-index:4;
 }
-.fx-shine.s2{ display: none; width: 26%; filter: blur(2px); z-index:4; }
+.fx-shine.s2{ display: none; width: 32%; filter: blur(4px); z-index:4; }
 @keyframes cardSweep{
   0%   { transform: translateX(-240%) skewX(-20deg); }
-  46%, 100% { transform: translateX(340%) skewX(-20deg); }
+  48%, 100% { transform: translateX(340%) skewX(-20deg); }
 }
 
 /* 4. pointer glare */
@@ -185,7 +237,7 @@
     radial-gradient(circle at 10% 78%, #fff 0 1px, transparent 1.9px),
     radial-gradient(circle at 72% 82%, #fff 0 1.3px, transparent 2.2px);
   mix-blend-mode: screen;
-  animation: sparkleTwinkle 2.6s ease-in-out infinite;
+  animation: sparkleTwinkle 5.4s ease-in-out infinite;
   z-index:5;
 }
 .fx-sparkle::after{
@@ -198,12 +250,12 @@
     radial-gradient(circle at 8% 42%, #fff 0 1.2px, transparent 2px),
     radial-gradient(circle at 48% 88%, #fff 0 1px, transparent 1.9px),
     radial-gradient(circle at 30% 8%, #fff 0 1.5px, transparent 2.5px);
-  animation: sparkleTwinkle 3.4s ease-in-out infinite;
-  animation-delay: -1.3s;
+  animation: sparkleTwinkle 6.6s ease-in-out infinite;
+  animation-delay: -2.4s;
 }
 @keyframes sparkleTwinkle{
-  0%, 100%{ opacity:.2; filter: brightness(.8); }
-  50%{ opacity:1; filter: brightness(1.8); }
+  0%, 100%{ opacity:.15; filter: brightness(.85); }
+  50%{ opacity:.65; filter: brightness(1.35); }
 }
 
 /* 6. vignette for text legibility */
@@ -261,7 +313,28 @@
   text-shadow: 0 1px 0 rgba(255,255,255,.25);
   pointer-events: none;
 }
-.card[data-rarity="N"] .card-badge{ color:#fff; text-shadow: 0 1px 2px rgba(0,0,0,.4); }
+.card[data-rarity="R"] .card-badge{
+  color:#1c2433;
+  background: linear-gradient(135deg, #f3f6fb 0%, #c0cada 55%, #8f9cb1 100%);
+  box-shadow: 0 2px 8px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.85);
+}
+.card-lv{
+  position:absolute; z-index:9;
+  top: calc(var(--fs) * .62);
+  right: calc(var(--fs) * .62);
+  display: inline-flex; align-items: center; justify-content: center;
+  height: calc(var(--fs) * 1.32);
+  padding: 0 calc(var(--fs) * .44);
+  border-radius: 999px;
+  font-family: var(--font-num);
+  font-size: calc(var(--fs) * .72);
+  font-weight: 800; letter-spacing: .03em; line-height: 1;
+  color: #e8f6ff;
+  background: rgba(10,7,30,.72);
+  border: 1px solid rgba(255,255,255,.26);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.28), 0 2px 8px rgba(0,0,0,.42);
+  pointer-events: none;
+}
 
 .card-info{
   position:absolute; left:0; right:0; bottom:0; z-index:8;
@@ -299,45 +372,93 @@
 
 /* =========================================================
    RARITY FX LEVELS
+   R   — 银色背景，几乎不闪
+   SR  — 金色闪卡
+   SSR — 彩虹流光金闪卡
    ========================================================= */
-/* N — faint sheen only */
-.card[data-rarity="N"] .fx-shine{ opacity:.28; animation-duration: 5.6s; }
-.card[data-rarity="N"] .card-rim{
-  opacity:.45; animation:none; padding:1.5px;
-  background: linear-gradient(150deg, rgba(255,255,255,.5), rgba(255,255,255,.06) 40%, rgba(255,255,255,.42));
+/* R — 哑光银色质感，几乎不闪 */
+.card[data-rarity="R"] .fx-prism,
+.card[data-rarity="R"] .fx-holo,
+.card[data-rarity="R"] .fx-sparkle{ display:none; }
+.card[data-rarity="R"] .fx-shine{
+  opacity:.1;
+  animation:none;
+  transform: translateX(30%) skewX(-20deg);
+  background: linear-gradient(90deg, transparent, rgba(235,242,252,.45), transparent);
+}
+.card[data-rarity="R"] .fx-glare{ opacity:.12; }
+.card[data-rarity="R"] .card-rim{
+  opacity:.65; animation:none; padding:1.5px;
+  background: linear-gradient(150deg, rgba(240,245,252,.65), rgba(160,174,196,.12) 45%, rgba(226,234,246,.52));
 }
 
-/* R — sweep + soft foil + blue rim */
-.card[data-rarity="R"] .fx-shine{ opacity:.62; animation-duration: 5s; }
-.card[data-rarity="R"] .fx-holo{ opacity:.16; }
-.card[data-rarity="R"] .card-rim{ opacity:.85; animation-duration: 5s; }
-.card[data-rarity="R"] .fx-sparkle{ opacity:.45; }
+/* SR — 金色闪卡：柔和暖金扫光 + 金色金属全息 + 星尘 + 慢速旋转纯金边框 */
+.card[data-rarity="SR"] .fx-prism{ display:none; }
+.card[data-rarity="SR"] .fx-holo{
+  opacity:.22;
+  background-image:
+    repeating-linear-gradient(114deg,
+      rgba(255,215,100,0) 0%,
+      rgba(255,222,120,.32) 6%,
+      rgba(255,175,45,.26) 12%,
+      rgba(255,245,190,.34) 18%,
+      rgba(255,215,100,0) 26%);
+}
+.card[data-rarity="SR"] .fx-shine{
+  opacity:.55; animation-duration: 7.4s;
+  background: linear-gradient(90deg,
+    rgba(255,255,255,0) 0%,
+    rgba(255,228,140,.54) 42%,
+    rgba(255,250,220,.72) 50%,
+    rgba(255,228,140,.54) 58%,
+    rgba(255,255,255,0) 100%);
+}
+.card[data-rarity="SR"] .fx-sparkle{ opacity:.48; }
+.card[data-rarity="SR"] .card-rim{
+  opacity:.76; animation-duration: 7.6s; padding:2px;
+  background: conic-gradient(from var(--rim-angle),
+    rgba(255,209,102,0) 0deg,
+    #f59e0b 28deg,
+    #fff7d6 56deg,
+    #ffd166 88deg,
+    rgba(255,209,102,0) 135deg,
+    rgba(255,209,102,0) 205deg,
+    #ffd166 238deg,
+    #fff7d6 268deg,
+    #f59e0b 302deg,
+    rgba(255,209,102,0) 346deg);
+}
+.card[data-rarity="SR"] .card-badge{
+  background: linear-gradient(120deg, #fff4c2, #ffd166 48%, #f59e0b 100%);
+  color:#2b1600;
+}
 
-/* SR — rainbow foil + sparkle + violet rim */
-.card[data-rarity="SR"] .fx-holo{ opacity:.34; }
-.card[data-rarity="SR"] .fx-shine{ opacity:.85; animation-duration: 4.2s; }
-.card[data-rarity="SR"] .fx-sparkle{ opacity:.85; }
-.card[data-rarity="SR"] .card-rim{ opacity:1; animation-duration: 3.8s; }
-.card[data-rarity="SR"] .fx-prism{ opacity:.16; filter: blur(14px) saturate(1.3); }
-
-/* SSR — prism + stronger foil + gold rim + glow */
-.card[data-rarity="SSR"] .fx-prism{ opacity:.3; }
-.card[data-rarity="SSR"] .fx-holo{ opacity:.46; }
-.card[data-rarity="SSR"] .fx-shine{ opacity:.95; animation-duration: 3.6s; }
-.card[data-rarity="SSR"] .fx-sparkle{ opacity:1; }
-.card[data-rarity="SSR"] .card-rim{ opacity:1; animation-duration: 2.8s; }
-
-/* UR — full prismatic treatment */
-.card[data-rarity="UR"] .fx-prism{ opacity:.46; filter: blur(8px) saturate(1.7); animation-duration: 6.5s; }
-.card[data-rarity="UR"] .fx-holo{ opacity:.6; }
-.card[data-rarity="UR"] .fx-shine{ opacity:1; animation-duration: 3.2s; }
-.card[data-rarity="UR"] .fx-shine.s2{ display:block; opacity:.75; animation-duration: 3.2s; animation-delay:.6s; }
-.card[data-rarity="UR"] .fx-sparkle{ opacity:1; }
-.card[data-rarity="UR"] .card-rim{ opacity:1; animation-duration: 2.2s; padding: 2.5px; }
-.card[data-rarity="UR"] .card-badge{
-  background: linear-gradient(120deg, #fff3c4, #ffd166 30%, #ff8fc4 62%, #7df9ff 100%);
-  box-shadow: 0 2px 14px rgba(255,77,141,.6), inset 0 1px 0 rgba(255,255,255,.8);
-  color:#2a0b26;
+/* SSR — 彩虹流光金闪卡：柔光彩虹棱镜 + 温和彩虹箔 + 慢速双层金白扫光 + 彩金边框 */
+.card[data-rarity="SSR"] .fx-prism{ opacity:.32; filter: blur(14px) saturate(1.32); animation-duration: 15s; }
+.card[data-rarity="SSR"] .fx-holo{ opacity:.38; }
+.card[data-rarity="SSR"] .fx-shine{ opacity:.66; animation-duration: 6.6s; }
+.card[data-rarity="SSR"] .fx-shine.s2{ display:block; opacity:.42; animation-duration: 6.6s; animation-delay:1.4s; }
+.card[data-rarity="SSR"] .fx-sparkle{ opacity:.62; }
+.card[data-rarity="SSR"] .card-rim{
+  opacity:.86; animation-duration: 6.0s; padding: 2.2px;
+  background: conic-gradient(from var(--rim-angle),
+    rgba(255,255,255,0) 0deg,
+    #ffd166 26deg,
+    #ff6ec7 54deg,
+    #7df9ff 84deg,
+    #ffffff 106deg,
+    rgba(255,255,255,0) 142deg,
+    rgba(255,255,255,0) 196deg,
+    #ffd166 226deg,
+    #7df9ff 256deg,
+    #ff6ec7 288deg,
+    #ffffff 316deg,
+    rgba(255,255,255,0) 348deg);
+}
+.card[data-rarity="SSR"] .card-badge{
+  background: linear-gradient(120deg, #fff5c8, #ffd166 28%, #ff80c4 62%, #7df9ff 100%);
+  box-shadow: 0 2px 14px rgba(255,200,90,.65), inset 0 1px 0 rgba(255,255,255,.85);
+  color:#240a1e;
 }
 
 /* lite mode (ten-pull grid / pool strip) */
@@ -352,7 +473,7 @@
   filter: brightness(0) saturate(0);
   opacity: .55;
 }
-.card.is-locked .card-3d{
+.card.is-locked .card-front{
   background: linear-gradient(160deg, #221a52 0%, #120c2c 60%, #1a1040 100%);
   box-shadow: 0 8px 20px rgba(0,0,0,.4), inset 0 0 0 1px rgba(255,255,255,.1);
 }
@@ -366,7 +487,8 @@
   opacity:.5; animation:none; padding:1.5px;
   background: linear-gradient(150deg, rgba(255,255,255,.28), rgba(255,255,255,.04) 45%, rgba(255,255,255,.2));
 }
-.card.is-locked .card-badge{ opacity:.35; }
+.card.is-locked .card-badge,
+.card.is-locked .card-lv{ opacity:.35; }
 .card.is-locked .fx-vignette{
   background: radial-gradient(120% 80% at 50% 40%, transparent 40%, rgba(4,2,12,.55) 100%);
 }
@@ -384,6 +506,8 @@
    ========================================================= */
 .card[data-size="xs"] .card-badge{ top:4px; left:4px; min-width:20px; height:13px; padding:0 4px; border-radius:4px; font-size:8px; }
 .card[data-size="sm"] .card-badge{ top:5px; left:5px; min-width:22px; height:14px; padding:0 4px; border-radius:4px; font-size:8.5px; }
+.card[data-size="xs"] .card-lv{ top:4px; right:4px; height:13px; padding:0 4px; font-size:7.5px; }
+.card[data-size="sm"] .card-lv{ top:5px; right:5px; height:14px; padding:0 5px; font-size:8px; }
 .card[data-size="xs"] .card-name{ letter-spacing:.03em; }
 .card[data-size="xs"] .card-stars{ display:none; }
 .card[data-size="xs"] .card-badge{ display:none; }
@@ -396,6 +520,33 @@
 /* hover lift on desktop for interactive cards */
 .card.is-interactive{ cursor: pointer; }
 .card.is-interactive:active .card-3d{ transform: rotateX(var(--rx)) rotateY(var(--ry)) scale(.97); }
+.card.is-interactive.is-flipped:active .card-3d{ transform: rotateX(var(--rx)) rotateY(calc(var(--ry) + 180deg)) scale(.97); }
+
+/* gacha back-to-front shake & gold burst */
+.card.is-shaking{
+  animation: cardGoldShake .16s ease-in-out infinite alternate;
+}
+.card.is-shaking .card-back{
+  box-shadow:
+    inset 0 0 24px rgba(255,209,102,.72),
+    0 0 28px rgba(255,209,102,.85);
+}
+@keyframes cardGoldShake{
+  0%  { transform: translate(-2.5px, 1.5px) rotate(-2deg) scale(1.03); }
+  50% { transform: translate(2.5px, -2px) rotate(2deg) scale(1.06); }
+  100%{ transform: translate(-1.5px, -1.5px) rotate(-1.5deg) scale(1.04); }
+}
+
+.card.is-exploding::after{
+  content:""; position:absolute; inset:-18%; z-index:20; border-radius:28px; pointer-events:none;
+  background: radial-gradient(circle, rgba(255,255,255,.96) 0%, rgba(255,214,102,.85) 36%, rgba(255,143,196,.35) 62%, transparent 75%);
+  animation: cardGoldBurst .65s cubic-bezier(.16,.84,.3,1) forwards;
+}
+@keyframes cardGoldBurst{
+  0%  { opacity:1; transform:scale(.45); }
+  45% { opacity:1; transform:scale(1.28); }
+  100%{ opacity:0; transform:scale(1.65); }
+}
 
 /* reduced motion */
 @media (prefers-reduced-motion: reduce){
