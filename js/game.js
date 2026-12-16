@@ -91,7 +91,7 @@ function migrateState(s) {
     });
   }
   if (s.achievements && s.achievements.firstUR) s.achievements.firstSSR = true;
-  s.mainDeck = s.mainDeck.filter((id) => s.owned && s.owned[id] && CARD_MAP[id]).slice(0, 3);
+  s.mainDeck = s.mainDeck.filter((id) => s.owned && s.owned[id] && CARD_MAP[id]).slice(0, (typeof BATTLE !== 'undefined' ? BATTLE.maxTeamSize : 5));
   return s;
 }
 
@@ -246,7 +246,7 @@ function addCard(id) {
     res.dupe = 1;
   } else {
     state.owned[id] = { star: 1, level: 1, count: 1, dupes: 0, awake: 0 };
-    if (Array.isArray(state.mainDeck) && state.mainDeck.length < 3) {
+    if (Array.isArray(state.mainDeck) && state.mainDeck.length < BATTLE.maxTeamSize) {
       state.mainDeck.push(id);
     }
     res.isNew = true;
@@ -369,7 +369,7 @@ function go(page, opts = {}) {
 }
 
 /* ---------------- 7. HOME (Touch Swipe Showcase + One-Screen Fit) ---------------- */
-const SHOWCASE_IDS = ['ur_guanghui', 'ssr_xinglan', 'ssr_jiguang', 'ssr_boy_xuanyang', 'ssr_mon_aster'];
+const SHOWCASE_IDS = ['ur_guanghui', 'beauty_feitian', 'male_xinghang', 'pet_qinglin', 'boss_ronghe'];
 let scIndex = 0;
 let scTimer = null;
 
@@ -697,7 +697,7 @@ function renderGacha() {
         '<div class="pb-text">' +
           '<div class="pb-kicker">' + pool.en + '</div>' +
           '<div class="pb-name">' + pool.name + '</div>' +
-          '<div class="pb-up">' + (pool.up ? 'UP <b>' + upCard.name + ' · 攻击SSR</b>' : '全 24 卡 · <b>少女/男角/宠物/怪物</b>') + '</div>' +
+          '<div class="pb-up">' + (pool.up ? 'UP <b>' + upCard.name + ' · 攻击SSR</b>' : '全 ' + CARDS.length + ' 卡 · <b>少女/男角/宠物/妖怪/Boss</b>') + '</div>' +
           '<p class="pb-desc">' + pool.desc + '</p>' +
           '<div class="pb-timer"><i></i><span class="js-limited-timer">' + (currentPool === 'limited' ? '剩余 ' + fmtLeft(state.limitedEndsAt - Date.now()) : '常驻开放 · 50抽必出SSR') + '</span></div>' +
         '</div>' +
@@ -755,11 +755,125 @@ function renderGacha() {
 
 /* ---------------- 9. SEAMLESS GACHA STAGE (Fly-in Jelly -> Specific Burst Flip -> Stay In Place) ---------------- */
 let stageTimers = [];
-let stageState = { active: false, phase: 'idle', kind: null, results: null, nodes: [] };
+let gachaToken = 0;
+let stageState = { active: false, phase: 'idle', kind: null, results: null, nodes: [], onSpotlightTap: null };
+
+let stageDelayWaiters = [];
 
 function clearStageTimers() {
   stageTimers.forEach((t) => clearTimeout(t));
   stageTimers = [];
+  const pending = stageDelayWaiters;
+  stageDelayWaiters = [];
+  pending.forEach((w) => {
+    if (!w.done) {
+      w.done = true;
+      w.resolve(false);
+    }
+  });
+}
+
+function stageDelay(ms, token) {
+  return new Promise((resolve) => {
+    const waiter = { done: false, resolve };
+    const t = setTimeout(() => {
+      if (waiter.done) return;
+      waiter.done = true;
+      resolve(gachaToken === token && stageState.active);
+    }, ms);
+    waiter.t = t;
+    stageTimers.push(t);
+    stageDelayWaiters.push(waiter);
+  });
+}
+
+function setGachaHint(text) {
+  const hint = document.getElementById('gs-hint');
+  if (hint) hint.textContent = text;
+}
+
+function buildMeteorStars() {
+  const host = document.getElementById('gs-flight-stars');
+  if (!host) return;
+  host.innerHTML = '';
+  for (let i = 0; i < 42; i++) {
+    const star = document.createElement('i');
+    const angle = Math.random() * Math.PI * 2;
+    const dist = 18 + Math.random() * 90;
+    star.style.setProperty('--sx', Math.cos(angle) * dist + 'px');
+    star.style.setProperty('--sy', Math.sin(angle) * dist + 'px');
+    star.style.animationDelay = (-Math.random() * 1.5) + 's';
+    star.style.animationDuration = (0.85 + Math.random() * 0.9) + 's';
+    host.appendChild(star);
+  }
+}
+
+function showMeteorFlight() {
+  const flight = document.getElementById('gs-flight');
+  const content = document.getElementById('gs-content');
+  buildMeteorStars();
+  if (flight) flight.hidden = false;
+  if (content) content.classList.add('is-meteor');
+}
+
+function hideMeteorFlight() {
+  const flight = document.getElementById('gs-flight');
+  const content = document.getElementById('gs-content');
+  if (flight) flight.hidden = true;
+  if (content) content.classList.remove('is-meteor');
+}
+
+function hideSpotlight() {
+  const spot = document.getElementById('gs-spotlight');
+  const host = document.getElementById('gs-spot-card');
+  if (spot) spot.hidden = true;
+  if (host) host.innerHTML = '';
+  stageState.onSpotlightTap = null;
+}
+
+function showSpotlight(node, token) {
+  return new Promise((resolve) => {
+    if (gachaToken !== token) { resolve(false); return; }
+    const spot = document.getElementById('gs-spotlight');
+    const host = document.getElementById('gs-spot-card');
+    const rarityEl = document.getElementById('gs-spot-rarity');
+    const nameEl = document.getElementById('gs-spot-name');
+    const stage = document.getElementById('gacha-stage');
+    const res = node.res;
+    const own = state.owned[res.card.id];
+    if (host) {
+      host.innerHTML = '';
+      host.appendChild(CardView.el(res.card, {
+        size: 'lg', idle: true, eager: true,
+        stars: own ? own.star : 1,
+        level: own ? own.level : 1,
+        awake: own ? own.awake : 0,
+        style: '--cw:min(250px, 68vw);--fs:16px',
+      }));
+    }
+    if (rarityEl) rarityEl.textContent = res.rarity + ' · ' + (RARITY[res.rarity] ? RARITY[res.rarity].name : '');
+    if (nameEl) nameEl.textContent = res.card.name + ' · ' + res.card.title;
+    if (spot) {
+      spot.hidden = false;
+      spot.dataset.rarity = res.rarity;
+    }
+    if (stage) {
+      stage.dataset.phase = 'spotlight';
+      stage.dataset.rarity = res.rarity;
+    }
+    stageState.phase = 'spotlight';
+    setGachaHint('轻触屏幕，继续翻开');
+    stageState.onSpotlightTap = () => {
+      stageState.onSpotlightTap = null;
+      hideSpotlight();
+      if (stage && gachaToken === token) {
+        stage.dataset.phase = 'flipping';
+        stageState.phase = 'flipping';
+        setGachaHint('一张张翻开');
+      }
+      resolve(gachaToken === token && stageState.active);
+    };
+  });
 }
 
 function rarityColors(r) {
@@ -779,7 +893,10 @@ function revealOneCard(node, isTen) {
   node.revealed = true;
   const r = node.res.rarity;
   const el = node.el;
+  el.dataset.rarity = r;
+  el.classList.remove('is-ordinary');
   const cell = node.cell;
+  if (cell) cell.dataset.rarity = r;
 
   // Center coordinates of this exact card for localized SR/SSR gold burst
   const rect = el.getBoundingClientRect();
@@ -827,11 +944,11 @@ function playGacha(kind, results, poolId) {
   Fx.clearBurst();
   content.innerHTML = '';
 
-  stage.dataset.rarity = top;
-  stage.dataset.phase = 'dealing';
+  stage.dataset.rarity = 'R';
+  stage.dataset.phase = 'meteor';
   stage.classList.add('active');
   stage.setAttribute('aria-hidden', 'false');
-  if (hint) hint.textContent = '卡片降临中 · 轻触跳过';
+  if (hint) hint.textContent = '跟随流星';
 
   const cardNodes = [];
   let footEl = null;
@@ -871,6 +988,8 @@ function playGacha(kind, results, poolId) {
     wrap.appendChild(footEl);
     content.appendChild(wrap);
 
+    cardEl.dataset.rarity = 'R';
+    cardEl.classList.add('is-ordinary');
     cardNodes.push({ el: cardEl, res, cell, revealed: false });
   } else {
     const box = document.createElement('div');
@@ -882,7 +1001,7 @@ function playGacha(kind, results, poolId) {
       const own = state.owned[res.card.id];
       const cell = document.createElement('div');
       cell.className = 'res-cell is-wait';
-      cell.dataset.rarity = res.rarity;
+      cell.dataset.rarity = 'R';
       cell.style.setProperty('--i', i);
       const cardEl = CardView.el(res.card, {
         size: 'xs', lite: true, flippable: true, faceDown: true, eager: true,
@@ -899,6 +1018,8 @@ function playGacha(kind, results, poolId) {
       cell.appendChild(badge);
 
       grid.appendChild(cell);
+      cardEl.dataset.rarity = 'R';
+      cardEl.classList.add('is-ordinary');
       cardNodes.push({ el: cardEl, res, cell, revealed: false });
     });
 
@@ -915,13 +1036,15 @@ function playGacha(kind, results, poolId) {
     content.appendChild(box);
   }
 
-  stageState = { active: true, phase: 'dealing', kind, results, poolId, nodes: cardNodes, footEl };
+  const token = ++gachaToken;
+  stageState = { active: true, phase: 'meteor', kind, results, poolId, nodes: cardNodes, footEl, onSpotlightTap: null, token };
 
-  // Measure target positions so cards fly from bottom-center deck to their exact grid slot with jelly bounce
-  const originX = window.innerWidth / 2;
-  const originY = window.innerHeight * 0.88;
+  showMeteorFlight();
+  SFX.open();
 
   requestAnimationFrame(() => {
+    const originX = window.innerWidth / 2;
+    const originY = window.innerHeight * 0.38;
     cardNodes.forEach(({ cell }) => {
       const r = cell.getBoundingClientRect();
       const cx = r.left + r.width / 2;
@@ -929,45 +1052,59 @@ function playGacha(kind, results, poolId) {
       cell.style.setProperty('--from-x', (originX - cx).toFixed(1) + 'px');
       cell.style.setProperty('--from-y', (originY - cy).toFixed(1) + 'px');
     });
-
-    // Step 1: Deal each card into its slot with jelly scale bounce
-    const dealGap = kind === 'single' ? 0 : 75;
-    const dealAnimMs = 420;
-    cardNodes.forEach((node, idx) => {
-      stageTimers.push(setTimeout(() => {
-        node.cell.classList.remove('is-wait');
-        node.cell.classList.add('is-dealt');
-        SFX.cardDeal();
-        stageTimers.push(setTimeout(() => SFX.jellyLand(), 240));
-      }, idx * dealGap));
-    });
-
-    // Step 2: Flip each card in place with rarity-specific burst (no disappear/reappear!)
-    const flipStart = (cardNodes.length - 1) * dealGap + dealAnimMs + 80;
-    const flipGap = kind === 'single' ? 0 : 120;
-
-    stageTimers.push(setTimeout(() => {
-      stage.dataset.phase = 'flipping';
-      stageState.phase = 'flipping';
-    }, flipStart - 40));
-
-    cardNodes.forEach((node, idx) => {
-      const extraDelay = (node.res.rarity === 'SSR' && kind === 'ten') ? 80 : 0;
-      stageTimers.push(setTimeout(() => {
-        revealOneCard(node, kind === 'ten');
-      }, flipStart + idx * flipGap + extraDelay));
-    });
-
-    // Step 3: Reveal bottom summary bar seamlessly without recreating cards
-    const endTime = flipStart + (cardNodes.length - 1) * flipGap + 560;
-    stageTimers.push(setTimeout(() => finishGachaReveal(), endTime));
+    runGachaSequence(token, kind);
   });
 }
 
-function finishGachaReveal() {
+async function runGachaSequence(token, kind) {
   const stage = document.getElementById('gacha-stage');
-  if (!stage || !stageState.active) return;
+  const alive = await stageDelay(1680, token);
+  if (!alive) return;
+  hideMeteorFlight();
+  if (stage) stage.dataset.phase = 'dealing';
+  stageState.phase = 'dealing';
+  setGachaHint('普通卡飞入');
+
+  for (let i = 0; i < stageState.nodes.length; i++) {
+    if (gachaToken !== token) return;
+    const node = stageState.nodes[i];
+    node.cell.classList.remove('is-wait');
+    node.cell.classList.add('is-dealt');
+    SFX.cardDeal();
+    stageTimers.push(setTimeout(() => { if (gachaToken === token) SFX.jellyLand(); }, 240));
+    const gap = kind === 'single' ? 420 : 170;
+    if (!(await stageDelay(gap, token))) return;
+  }
+
+  if (!(await stageDelay(160, token))) return;
+  if (stage) stage.dataset.phase = 'flipping';
+  stageState.phase = 'flipping';
+  setGachaHint('一张张翻开');
+
+  for (let i = 0; i < stageState.nodes.length; i++) {
+    if (gachaToken !== token) return;
+    const node = stageState.nodes[i];
+    revealOneCard(node, kind === 'ten');
+    const high = node.res.rarity === 'SR' || node.res.rarity === 'SSR';
+    if (high) {
+      if (!(await stageDelay(280, token))) return;
+      if (!(await showSpotlight(node, token))) return;
+      if (!(await stageDelay(180, token))) return;
+    } else if (!(await stageDelay(kind === 'single' ? 360 : 240, token))) {
+      return;
+    }
+  }
+
+  if (gachaToken === token) finishGachaReveal(true);
+}
+
+function finishGachaReveal(fromSequence) {
+  const stage = document.getElementById('gacha-stage');
+  if (!stage || !stageState.active || stageState.phase === 'result') return;
+  if (!fromSequence) gachaToken++;
   clearStageTimers();
+  hideMeteorFlight();
+  hideSpotlight();
 
   const isTen = stageState.kind === 'ten';
   (stageState.nodes || []).forEach((node) => {
@@ -996,7 +1133,9 @@ function closeStage() {
   stage.classList.remove('active');
   stage.dataset.phase = 'idle';
   stage.setAttribute('aria-hidden', 'true');
-  stageState = { active: false, phase: 'idle', kind: null, results: null, nodes: [] };
+  hideMeteorFlight();
+  hideSpotlight();
+  stageState = { active: false, phase: 'idle', kind: null, results: null, nodes: [], onSpotlightTap: null };
   SFX.tab();
   setTimeout(() => {
     Fx.clearBurst();
@@ -1009,6 +1148,8 @@ function closeStage() {
 /* ---------------- 10. COLLECTION (卡集：类型+稀有度筛选、重复卡升星、SR/SSR觉醒) ---------------- */
 let bookFilter = 'ALL';
 let bookTypeFilter = 'ALL';
+let detailTab = 'story';
+let detailGrow = 'level';
 
 function renderBook() {
   const owned = ownedCount();
@@ -1074,7 +1215,7 @@ function renderBook() {
     '<div class="series-head">' +
       '<div class="sh-left">' +
         '<span class="sh-dot" style="background:#7df9ff;color:#7df9ff"></span>' +
-        '<div><h3>我的闪卡合集</h3><em>MY COLLECTION · 出战主卡 ' + state.mainDeck.length + '/3</em></div>' +
+        '<div><h3>我的闪卡合集</h3><em>MY COLLECTION · 出战主卡 ' + state.mainDeck.length + '/' + BATTLE.maxTeamSize + '</em></div>' +
       '</div>' +
       '<span class="bf-count">点击卡牌养成/设主卡</span>' +
     '</div>';
@@ -1219,7 +1360,7 @@ function toggleMainDeck(cardId) {
     SFX.click();
     toast('已从出战主卡席位卸下「' + CARD_MAP[cardId].name + '」', 'info', 'star4');
   } else {
-    if (state.mainDeck.length >= 3) state.mainDeck.shift();
+    if (state.mainDeck.length >= BATTLE.maxTeamSize) state.mainDeck.shift();
     state.mainDeck.push(cardId);
     SFX.claim();
     toast('已将「' + CARD_MAP[cardId].name + '」设为出战主卡（优先上阵）', 'good', 'swords');
@@ -1372,43 +1513,63 @@ function openDetail(cardId, opts = {}) {
     starBox = '<div class="detail-star-box"><div class="dsb-cost" style="justify-content:center"><span class="c-item">前往卡池抽取，即可解锁这张卡牌</span></div></div>';
   }
 
+  const tabBtn = (id, label) =>
+    '<button type="button" class="detail-tab' + (detailTab === id ? ' on' : '') + '" data-action="detail-tab" data-tab="' + id + '">' + label + '</button>';
+  const growBtn = (id, label) =>
+    '<button type="button" class="detail-subtab' + (detailGrow === id ? ' on' : '') + '" data-action="detail-grow" data-grow="' + id + '">' + label + '</button>';
+  const skillHtml =
+    '<div class="detail-star-box">' +
+      '<div class="dsb-head"><span>' + (sk ? sk.name : '星辉冲击') + '</span><span class="dsb-lv">' + roleObj.name + '</span></div>' +
+      '<p class="detail-quote" style="font-style:normal">' + (sk ? sk.desc : card.trait) + '</p>' +
+      '<p class="detail-quote" style="font-style:normal;color:rgba(246,243,255,.7)">' + card.trait + '</p>' +
+    '</div>';
+  const growHtml = own
+    ? '<div class="detail-subtabs">' + growBtn('level', '升级') + growBtn('star', '升星') + growBtn('awake', '觉醒') + '</div>' +
+      '<div class="grow-pane" data-grow="level"' + (detailGrow === 'level' ? '' : ' hidden') + '>' + levelBox + '</div>' +
+      '<div class="grow-pane" data-grow="star"' + (detailGrow === 'star' ? '' : ' hidden') + '>' + starBox + '</div>' +
+      '<div class="grow-pane" data-grow="awake"' + (detailGrow === 'awake' ? '' : ' hidden') + '>' + (awakeBox || starBox) + '</div>'
+    : starBox;
+
   const html =
-    '<div class="detail-top">' +
-      '<div class="detail-card-wrap"></div>' +
-      '<div class="detail-btn-row">' +
-        '<button class="btn btn-ghost btn-sm" data-action="flip-detail-card">翻转卡背</button>' +
-        (own ? '<button class="btn btn-sm ' + (isMain ? 'btn-gold' : 'btn-primary') + '" data-action="toggle-main" data-card="' + card.id + '">' + (isMain ? '已设为出战主卡 ✓' : '设为出战主卡') + '</button>' : '') +
+    '<div class="detail-fit">' +
+      '<div class="detail-top">' +
+        '<div class="detail-card-wrap"></div>' +
+        '<div class="detail-btn-row">' +
+          '<button class="btn btn-ghost btn-sm" data-action="flip-detail-card">翻转卡背</button>' +
+          (own ? '<button class="btn btn-sm ' + (isMain ? 'btn-gold' : 'btn-primary') + '" data-action="toggle-main" data-card="' + card.id + '">' + (isMain ? '已设为出战主卡 ✓' : '设为出战主卡') + '</button>' : '') +
+        '</div>' +
+        '<div class="detail-tags-row">' +
+          '<span class="detail-rarity" style="background:linear-gradient(120deg,' + r.color2 + ',' + r.color + ');color:#140a20">' + r.key + '</span>' +
+          '<span class="detail-pill type">' + typeObj.name + '</span>' +
+          '<span class="detail-pill role" style="border-color:' + roleObj.color + ';color:' + roleObj.color + '">擅长 · ' + roleObj.name + '</span>' +
+        '</div>' +
+        '<div class="detail-name">' + card.name + '<small>' + card.title + '</small></div>' +
+        '<div class="detail-stats detail-stats-4">' +
+          '<div class="ds-cell"><span>魅力战力</span><b class="gold">' + cardPower(card, star || 1, level, awake) + '</b></div>' +
+          '<div class="ds-cell"><span>等级</span><b>Lv.' + (own ? level : (preview ? 50 : '-')) + '</b></div>' +
+          '<div class="ds-cell"><span>星级</span><b>' + (own ? own.star : (preview ? 5 : '-')) + ' / 5</b></div>' +
+          '<div class="ds-cell"><span>多余重复</span><b>' + dupes + '</b></div>' +
+        '</div>' +
       '</div>' +
-      '<div class="detail-tags-row">' +
-        '<span class="detail-rarity" style="background:linear-gradient(120deg,' + r.color2 + ',' + r.color + ');color:#140a20">' + r.key + '</span>' +
-        '<span class="detail-pill type">' + typeObj.name + '</span>' +
-        '<span class="detail-pill role" style="border-color:' + roleObj.color + ';color:' + roleObj.color + '">擅长 · ' + roleObj.name + '</span>' +
+      '<div class="detail-tabs">' + tabBtn('story', '档案') + tabBtn('grow', '养成') + tabBtn('skill', '技能') + '</div>' +
+      '<div class="detail-pane" data-pane="story"' + (detailTab === 'story' ? '' : ' hidden') + '>' +
+        '<p class="detail-quote">' + card.quote + '</p>' +
+        '<p class="detail-intro">' + card.intro + '</p>' +
       '</div>' +
-      '<div class="detail-name">' + card.name + '<small>' + card.title + '</small></div>' +
-      '<div class="detail-trait">' + card.trait + (sk ? ' · 技能「' + sk.name + '」' : '') + '</div>' +
-      '<p class="detail-quote">' + card.quote + '</p>' +
-      '<div class="detail-stats detail-stats-4">' +
-        '<div class="ds-cell"><span>魅力战力</span><b class="gold">' + cardPower(card, star || 1, level, awake) + '</b></div>' +
-        '<div class="ds-cell"><span>等级</span><b>Lv.' + (own ? level : (preview ? 50 : '-')) + '</b></div>' +
-        '<div class="ds-cell"><span>星级</span><b>' + (own ? own.star : (preview ? 5 : '-')) + ' / 5</b></div>' +
-        '<div class="ds-cell"><span>多余重复</span><b>' + dupes + '</b></div>' +
-      '</div>' +
-      levelBox +
-      starBox +
-      awakeBox +
-      '<p class="detail-quote" style="margin-top:10px;font-style:normal;font-size:11px;color:rgba(246,243,255,.46)">' + card.intro + '</p>' +
+      '<div class="detail-pane" data-pane="grow"' + (detailTab === 'grow' ? '' : ' hidden') + '>' + growHtml + '</div>' +
+      '<div class="detail-pane" data-pane="skill"' + (detailTab === 'skill' ? '' : ' hidden') + '>' + skillHtml + '</div>' +
     '</div>';
 
-  openModal(html);
+  openModal(html, { fit: true });
   const wrap = $('.detail-card-wrap');
   if (wrap) {
     wrap.appendChild(CardView.el(card, {
-      size: 'lg', interactive: true, idle: true, flippable: true, eager: true,
+      size: 'md', interactive: true, idle: true, flippable: true, eager: true,
       stars: star,
       level: own || preview ? level : null,
       awake,
       locked: !own && !preview,
-      style: '--cw:200px;--fs:14px',
+      style: '--cw:148px;--fs:12px',
     }));
   }
   if (own) bumpTask('view', 1);
@@ -1969,7 +2130,10 @@ function openModal(html, opts = {}) {
   modalState.closable = closable;
   modalState.onClose = opts.onClose || null;
   const card = $('.modal-card', root);
-  if (card) card.scrollTop = 0;
+  if (card) {
+    card.scrollTop = 0;
+    if (opts.fit) card.classList.add('is-detail');
+  }
 }
 
 function closeModal() {
@@ -2000,8 +2164,8 @@ function openRates() {
     '<div class="modal-sub">50 抽必出 SSR · 十连保底 SR</div>' +
     '<div class="rate-table">' + rows + '</div>' +
     '<ul class="rule-list">' +
-      '<li>包含少女、男角色、宠物、怪物共 24 张卡；SSR 覆盖攻击、治疗、防御三大擅长方向。</li>' +
-      '<li>普通抽卡以 R 卡为主（85%），少数为 SR（13%），较低概率获得 SSR（2%）。</li>' +
+      '<li>卡池共 ' + CARDS.length + ' 张，含少女、男角色、宠物、妖怪与 Boss。飞入时统一显示普通卡背，翻开后才见稀有度。</li>' +
+      '<li>默认结果以普通 R 卡为主（85%），少数为 SR（13%），较低概率获得 SSR（2%）。</li>' +
       '<li>40 抽起逐步提升 SSR 概率，第 50 抽必出 SSR 彩金流光卡（出 SSR 后重置保底计数）。</li>' +
       '<li>重复获得的卡牌可作为任意主卡升星材料，SR/SSR 同名重复卡更可用于专属觉醒。</li>' +
     '</ul>'
@@ -2072,6 +2236,7 @@ function onAction(action, el) {
     case 'go-book': closeModal(); go('book'); break;
     case 'go-battle': closeModal(); go('battle'); break;
     case 'go-gacha': closeModal(); go('gacha'); break;
+    case 'go-task': closeModal(); go('task'); break;
     case 'go-shop-from-modal': closeModal(); go('shop'); break;
     case 'go-signin':
       closeModal(); go('task');
@@ -2107,6 +2272,26 @@ function onAction(action, el) {
       renderBook();
       break;
     case 'open-detail': openDetail(el.dataset.card); break;
+    case 'detail-tab': {
+      detailTab = el.dataset.tab || 'story';
+      const fit = document.querySelector('.detail-fit');
+      if (fit) {
+        fit.querySelectorAll('.detail-tab').forEach((b) => b.classList.toggle('on', b.dataset.tab === detailTab));
+        fit.querySelectorAll('.detail-pane').forEach((p) => { p.hidden = p.dataset.pane !== detailTab; });
+      }
+      SFX.tab();
+      break;
+    }
+    case 'detail-grow': {
+      detailGrow = el.dataset.grow || 'level';
+      const fit = document.querySelector('.detail-fit');
+      if (fit) {
+        fit.querySelectorAll('.detail-subtab').forEach((b) => b.classList.toggle('on', b.dataset.grow === detailGrow));
+        fit.querySelectorAll('.grow-pane').forEach((p) => { p.hidden = p.dataset.grow !== detailGrow; });
+      }
+      SFX.tab();
+      break;
+    }
     case 'toggle-main': toggleMainDeck(el.dataset.card); break;
     case 'toggle-fodder': toggleFodder(el.dataset.card, el.dataset.fodder); break;
     case 'starup': starUp(el.dataset.card); break;
@@ -2217,8 +2402,12 @@ function bindEvents() {
     stage.addEventListener('click', (e) => {
       if (e.target.closest('[data-action]')) return;
       if (!stageState.active) return;
+      if (stageState.phase === 'spotlight' && stageState.onSpotlightTap) {
+        stageState.onSpotlightTap();
+        return;
+      }
       if (stageState.phase === 'result') closeStage();
-      else finishGachaReveal();
+      else finishGachaReveal(false);
     });
   }
 

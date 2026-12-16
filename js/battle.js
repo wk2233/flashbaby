@@ -13,7 +13,9 @@ const Battle = (() => {
   let S = null;                // live battle session
   let timers = [];
   let lastResult = null;
+  let finaleToken = 0;
   let speedMul = 1;            // 1 or 2
+  let lineupFilter = { rarity: 'ALL', role: 'ALL' };
 
   function T(fn, ms) {
     const id = setTimeout(fn, Math.max(40, Math.round(ms / speedMul)));
@@ -31,6 +33,15 @@ const Battle = (() => {
   function chapterById(id) { return CHAPTERS.find((c) => c.id === id) || CHAPTERS[0]; }
   function stageById(id) { return STAGES.find((s) => s.id === id) || null; }
   function stageIndex(id) { return STAGES.findIndex((s) => s.id === id); }
+
+  /* 上阵上限沿关卡只增不减，后面的关不会比前面更少 */
+  function allyCap(stage) {
+    const idx = stageIndex(stage.id);
+    let cap = 1;
+    const last = idx < 0 ? 0 : idx;
+    for (let i = 0; i <= last; i++) cap = Math.max(cap, STAGES[i].allySlots || 1);
+    return Math.min(BATTLE.maxTeamSize, cap);
+  }
 
   function isStageUnlocked(stageId) {
     const idx = stageIndex(stageId);
@@ -92,7 +103,7 @@ const Battle = (() => {
   function syncBattleViewport() {
     const app = document.getElementById('app');
     if (!app) return;
-    const immerse = currentPage === 'battle' && (screen === 'dialogue' || screen === 'fight');
+    const immerse = currentPage === 'battle' && (screen === 'dialogue' || screen === 'fight' || screen === 'lineup');
     app.classList.toggle('in-battle-mode', immerse);
   }
 
@@ -155,6 +166,8 @@ const Battle = (() => {
   function enterStage(stageId) {
     const st = stageById(stageId);
     if (!st) return;
+    const oldResult = document.getElementById('bt-result');
+    if (oldResult) oldResult.remove();
     if (!isStageUnlocked(stageId)) {
       SFX.error();
       toast('请先通过前一关卡，再挑战此圣境', 'info', 'lock');
@@ -162,7 +175,8 @@ const Battle = (() => {
     }
     clearTimers();
     lastResult = null;
-    const team = playerTeam(st.allySlots || BATTLE.maxTeamSize);
+    const team = playerTeam(allyCap(st));
+    team.forEach((a) => { a.stat = { dmg: 0, heal: 0, taken: 0, shield: 0 }; });
     const isTrial = team.some((t) => t.isTrial);
     if (isTrial) {
       toast('当前未持有卡牌，已为你派出试炼助战小队', 'info', 'spark');
@@ -194,15 +208,18 @@ const Battle = (() => {
       stage: st,
       turn: 1,
       phase: 'ready',        // 'ready' | 'fighting' | 'over'
-      statusText: st.format + ' 对决就绪 · 点击开始战斗',
+      statusText: st.format + ' 对决就绪 · 可配置阵容，再按底部战斗',
       over: null,
       buffPct: 0,
       pendingSkillId: null,
+      pendingUltimate: false,
+      ultimateUsed: false,
       player: {
         hp: maxHp,
         maxHp,
         shield: 0,
         energy: BATTLE.energyStart,
+        combo: 0,
         team,
       },
       enemies,
@@ -247,7 +264,7 @@ const Battle = (() => {
     if (typeof SFX.setBgmMode === 'function') SFX.setBgmMode('lobby');
     const el = document.getElementById('bt-result');
     if (el) el.remove();
-    document.querySelectorAll('.bt-flyer').forEach((n) => n.remove());
+    document.querySelectorAll('.bt-flyer, .bt-ult').forEach((n) => n.remove());
   }
 
   /* =========================================================
@@ -265,7 +282,7 @@ const Battle = (() => {
   function queuePlayerSkill(skillId) {
     if (!S || S.over) return;
     if (S.phase === 'ready') {
-      toast('请先点击「开始战斗」进入对决回合', 'info', 'bolt');
+      toast('请先点击底部「战斗」进入对决', 'info', 'bolt');
       return;
     }
     const sk = PLAYER_SKILLS.find((x) => x.id === skillId);
@@ -295,6 +312,7 @@ const Battle = (() => {
 
   function runAllyStep(session, idx) {
     if (!S || S !== session || S.aborted || S.over) return;
+    if (S.ultPlaying) { T(() => runAllyStep(session, idx), 180); return; }
     const aliveEnemies = S.enemies.filter((e) => e.alive);
     if (!aliveEnemies.length) { endBattle('win'); return; }
 
@@ -340,36 +358,43 @@ const Battle = (() => {
           aliveList.forEach((en) => {
             const d = calcAllyDamage(ally, en, S.buffPct).dmg;
             damageEnemy(en, d, eff);
+            addStat(ally, 'dmg', d);
           });
           SFX.skill();
         } else if (sk.type === 'double') {
           damageEnemy(target, dmg, eff);
+          addStat(ally, 'dmg', dmg);
           setTimeout(() => {
             if (!S || S !== session || S.aborted || !target.alive) return;
             damageEnemy(target, dmg, eff);
+            addStat(ally, 'dmg', dmg);
             SFX.strike();
             refreshFightUI();
           }, Math.round(130 / speedMul));
           SFX.strike();
         } else {
           damageEnemy(target, dmg, eff);
+          addStat(ally, 'dmg', dmg);
           SFX.strike();
         }
 
         if (sk.heal) {
           const healVal = calcAllySupport(ally, sk.heal);
           healPlayer(healVal);
+          addStat(ally, 'heal', healVal);
           SFX.heal();
           spawnBoardFloat('+' + healVal + ' 生命', 'good', centerPos.x, centerPos.y + 18);
         }
         if (sk.shield) {
           const shVal = calcAllySupport(ally, sk.shield);
           grantShield(shVal);
+          addStat(ally, 'shield', shVal);
           SFX.shield();
           spawnBoardFloat('+' + shVal + ' 护盾', 'shield', centerPos.x, centerPos.y - 18);
         }
         const gainE = BATTLE.energyPerCard + (sk.energy || 0);
         S.player.energy = Math.min(BATTLE.energyMax, S.player.energy + gainE);
+        gainCombo(8);
         refreshFightUI();
       },
       onDone: () => {
@@ -401,15 +426,18 @@ const Battle = (() => {
     if (sk.type === 'heal') {
       const healAmt = Math.max(16, Math.round(S.player.maxHp * sk.healPct));
       healPlayer(healAmt);
+      splitStat('heal', healAmt);
       SFX.heal();
       spawnBoardFloat('圣愈 +' + healAmt, 'good', cx, cy);
     } else {
       const teamAvg = S.player.team.reduce((s, a) => s + cardPower(a.card, a.star, a.level, a.awake), 0) / Math.max(1, S.player.team.length);
       const totalDmg = Math.round(sk.power + teamAvg * 0.09);
       if (sk.buffPct) S.buffPct = Math.max(S.buffPct, sk.buffPct);
-      S.enemies.filter((e) => e.alive).forEach((en) => {
+      const living = S.enemies.filter((e) => e.alive);
+      living.forEach((en) => {
         damageEnemy(en, totalDmg, 1.32);
       });
+      splitStat('dmg', totalDmg * living.length);
       SFX.skill();
       spawnBoardFloat(sk.fullName + ' -' + totalDmg, 'gold', cx, cy);
     }
@@ -422,8 +450,126 @@ const Battle = (() => {
     }, 480);
   }
 
+  function gainCombo(amount) {
+    if (!S || S.ultimateUsed || S.over || S.phase !== 'fighting') return;
+    S.player.combo = Math.min(100, (S.player.combo || 0) + amount);
+  }
+
+  function playUltimateShow() {
+    const stage = document.querySelector('#battle-root .battle-stage');
+    if (!stage) return;
+    const old = stage.querySelector('.bt-ult');
+    if (old) old.remove();
+    const fx = document.createElement('div');
+    fx.className = 'bt-ult';
+    fx.innerHTML =
+      '<div class="bt-ult-flash"></div>' +
+      '<div class="bt-ult-beam"></div>' +
+      '<div class="bt-ult-ring"></div><div class="bt-ult-ring r2"></div><div class="bt-ult-ring r3"></div>' +
+      '<div class="bt-ult-title">星辉合击</div>';
+    stage.appendChild(fx);
+    stage.classList.add('is-ult');
+    stage.querySelectorAll('.bt-ally-slot').forEach((el) => el.classList.add('is-ult-lift'));
+    stage.querySelectorAll('.bt-enemy-card').forEach((el) => el.classList.add('is-ult-hit'));
+    if (typeof Fx !== 'undefined' && Fx.burst) {
+      Fx.burst(['255,244,210', '255,209,102', '255,143,196', '125,249,255', '255,255,255'], {
+        x: window.innerWidth / 2,
+        y: window.innerHeight * 0.46,
+        count: 120,
+        power: 1.45,
+      });
+    }
+    if (SFX.ssrBurst) SFX.ssrBurst(); else SFX.skill();
+    setTimeout(() => {
+      fx.remove();
+      stage.classList.remove('is-ult');
+      stage.querySelectorAll('.is-ult-lift').forEach((el) => el.classList.remove('is-ult-lift'));
+      stage.querySelectorAll('.is-ult-hit').forEach((el) => el.classList.remove('is-ult-hit'));
+    }, 2600);
+  }
+
+  function executeUltimate(session) {
+    if (!S || S !== session || S.aborted || S.over) return;
+    S.player.combo = 0;
+    S.pendingUltimate = false;
+    S.ultPlaying = true;
+    S.statusText = '星辉合击';
+    refreshFightUI();
+    playUltimateShow();
+
+    T(() => {
+      if (!S || S !== session || S.aborted || S.over) return;
+      const board = document.querySelector('#battle-root .bt-chessboard');
+      const br = board ? board.getBoundingClientRect() : null;
+      const cx = br ? br.width / 2 : 160;
+      const cy = br ? br.height / 2 : 80;
+      const team = S.player.team;
+      let healSum = Math.round(S.player.maxHp * 0.08);
+      let shieldSum = 0;
+      let shown = 0;
+      const baseHeal = healSum;
+      S.enemies.filter((e) => e.alive).forEach((en) => {
+        const parts = team.map((ally) => calcAllyDamage(ally, en, 0.2).dmg);
+        const total = parts.reduce((sum, n) => sum + n, 0);
+        const hit = Math.max(18, Math.round(total * 0.62));
+        damageEnemy(en, hit, 1.35);
+        shown = Math.max(shown, hit);
+        parts.forEach((part, i) => {
+          addStat(team[i], 'dmg', total > 0 ? Math.round(hit * part / total) : 0);
+        });
+      });
+      team.forEach((ally) => {
+        const sk = skillOf(ally.card.id);
+        if (sk.heal) {
+          const hv = calcAllySupport(ally, sk.heal);
+          healSum += hv;
+          addStat(ally, 'heal', hv);
+        }
+        if (sk.shield) {
+          const sv = calcAllySupport(ally, sk.shield);
+          shieldSum += sv;
+          addStat(ally, 'shield', sv);
+        }
+      });
+      splitStat('heal', baseHeal);
+      if (healSum > 0) healPlayer(healSum);
+      if (shieldSum > 0) grantShield(shieldSum);
+      spawnBoardFloat('合击 -' + shown, 'gold', cx, cy - 6);
+      if (healSum > 0) spawnBoardFloat('+' + healSum + ' 生命', 'good', cx - 36, cy + 18);
+      if (shieldSum > 0) spawnBoardFloat('+' + shieldSum + ' 护盾', 'shield', cx + 36, cy + 18);
+      refreshFightUI();
+      T(() => {
+        if (!S || S !== session || S.aborted) return;
+        S.ultPlaying = false;
+        if (S.over) return;
+        if (S.enemies.every((e) => !e.alive)) endBattle('win');
+      }, Math.round(1200 * speedMul));
+    }, Math.round(480 * speedMul));
+  }
+
+  function onOrb() {
+    if (!S || S.over) return;
+    if (S.phase === 'ready') {
+      startAutoBattle();
+      return;
+    }
+    if (S.ultimateUsed) {
+      toast('本场合击已经释放过了', 'info', 'spark');
+      return;
+    }
+    const combo = S.player.combo || 0;
+    if (combo < 100) {
+      toast('合击还在蓄力 ' + combo + '%', 'info', 'spark');
+      return;
+    }
+    S.ultimateUsed = true;
+    SFX.click();
+    executeUltimate(S);
+  }
+
   function runEnemyStep(session, idx) {
     if (!S || S !== session || S.aborted || S.over) return;
+    if (S.ultPlaying) { T(() => runEnemyStep(session, idx), 180); return; }
     const aliveEnemies = S.enemies.filter((e) => e.alive);
     if (!aliveEnemies.length) { endBattle('win'); return; }
     if (idx >= aliveEnemies.length) {
@@ -453,12 +599,14 @@ const Battle = (() => {
         }
         S.player.hp = Math.max(0, S.player.hp - remain);
         SFX.strike();
+        if (remain > 0 || absorbed > 0) weightTaken(remain + absorbed);
         if (remain > 0) {
           shakePlayerHp();
           spawnBoardFloat('-' + remain + (absorbed > 0 ? ' (盾挡' + absorbed + ')' : ''), 'bad', centerPos.x, centerPos.y);
         } else {
           spawnBoardFloat('护盾抵消 -' + absorbed, 'shield', centerPos.x, centerPos.y);
         }
+        gainCombo(4);
         refreshFightUI();
       },
       onDone: () => {
@@ -519,6 +667,57 @@ const Battle = (() => {
     setTimeout(() => bar.classList.remove('shake'), 400);
   }
 
+  function addStat(ally, key, n) {
+    if (!ally || !n) return;
+    if (!ally.stat) ally.stat = { dmg: 0, heal: 0, taken: 0, shield: 0 };
+    ally.stat[key] = (ally.stat[key] || 0) + n;
+  }
+
+  function splitStat(key, total) {
+    if (!S || !total) return;
+    const team = S.player.team;
+    if (!team.length) return;
+    const base = Math.floor(total / team.length);
+    let rest = total - base * team.length;
+    team.forEach((a) => {
+      const n = base + (rest > 0 ? 1 : 0);
+      if (rest > 0) rest -= 1;
+      addStat(a, key, n);
+    });
+  }
+
+  function weightTaken(total) {
+    if (!S || !total) return;
+    const team = S.player.team;
+    if (!team.length) return;
+    const weights = team.map((a) => (a.card.role === 'def' ? 2 : 1));
+    const sum = weights.reduce((s, n) => s + n, 0) || 1;
+    let used = 0;
+    team.forEach((a, i) => {
+      const n = i === team.length - 1 ? total - used : Math.round(total * weights[i] / sum);
+      used += n;
+      addStat(a, 'taken', Math.max(0, n));
+    });
+  }
+
+  function cardScore(row) {
+    return (row.dmg || 0) + Math.round((row.heal || 0) * 1.25) + Math.round((row.taken || 0) * 0.8) + Math.round((row.shield || 0) * 0.5);
+  }
+
+  function snapshotTeam() {
+    return (S ? S.player.team : []).map((a) => ({
+      id: a.card.id,
+      name: a.card.name,
+      img: a.card.img,
+      rarity: a.card.rarity,
+      role: a.card.role,
+      dmg: (a.stat && a.stat.dmg) || 0,
+      heal: (a.stat && a.stat.heal) || 0,
+      taken: (a.stat && a.stat.taken) || 0,
+      shield: (a.stat && a.stat.shield) || 0,
+    }));
+  }
+
   function endBattle(outcome) {
     if (!S || S.over) return;
     S.over = outcome;
@@ -542,17 +741,17 @@ const Battle = (() => {
         activeChapterId = nextSt.chapterId;
         selectedStageId = nextSt.id;
       }
-      lastResult = { outcome: 'win', reward, extra, firstWin, stage, turn: S.turn };
+      lastResult = { outcome: 'win', reward, extra, firstWin, stage, turn: S.turn, team: snapshotTeam() };
     } else {
       b.losses = (b.losses || 0) + 1;
-      lastResult = { outcome: 'lose', stage, turn: S.turn };
+      lastResult = { outcome: 'lose', stage, turn: S.turn, team: snapshotTeam() };
     }
     b.history.unshift({ stage: stage.id, outcome, at: Date.now() });
     b.history = b.history.slice(0, 20);
     save();
     if (typeof refreshAll === 'function') refreshAll();
     if (typeof SFX.setBgmMode === 'function') SFX.setBgmMode('lobby');
-    T(() => renderResult(), 320);
+    T(() => openFinale('confetti'), 280);
   }
 
   /* =========================================================
@@ -687,6 +886,46 @@ const Battle = (() => {
     setTimeout(() => f.remove(), 920);
   }
 
+  function paintOrb(stageEl) {
+    const orb = stageEl.querySelector('.bt-orb');
+    if (!orb || !S) return;
+    const p = S.player;
+    const combo = Math.max(0, Math.min(100, p.combo || 0));
+    const ready = S.phase === 'ready';
+    const spent = !ready && !!S.ultimateUsed;
+    const full = !ready && !spent && combo >= 100;
+    orb.classList.toggle('is-ready', ready);
+    orb.classList.toggle('is-full', full);
+    orb.classList.toggle('is-spent', spent);
+    orb.classList.toggle('is-armed', full);
+    const ring = orb.querySelector('.bt-orb-progress');
+    if (ring) {
+      const circ = 276.46;
+      ring.style.strokeDashoffset = String(circ * (1 - (ready ? 0 : combo) / 100));
+    }
+    const face = orb.querySelector('.bt-orb-face');
+    if (face) {
+      if (ready) {
+        face.innerHTML = '<b class="orb-go">战斗</b>';
+      } else if (spent) {
+        face.innerHTML = '<b class="orb-spent">已放</b>';
+      } else {
+        face.innerHTML =
+          (full ? '<em class="orb-ult">合击</em>' : '<em class="orb-ult dim">蓄力</em>') +
+          '<b class="orb-hp">' + p.hp + '</b>' +
+          '<i class="orb-sh">盾 ' + (p.shield || 0) + '</i>' +
+          '<i class="orb-en">' + p.energy + '</i>';
+      }
+    }
+    const cap = stageEl.querySelector('.bt-orb-caption');
+    if (cap) {
+      if (ready) cap.textContent = '开战';
+      else if (spent) cap.textContent = '本场已释放';
+      else if (full) cap.textContent = '点一次释放';
+      else cap.textContent = '蓄力 ' + combo + '%';
+    }
+  }
+
   /* =========================================================
      PARTIAL UI REFRESH IN FIGHT
      ========================================================= */
@@ -712,10 +951,11 @@ const Battle = (() => {
       if (txt) txt.textContent = en.hp + '/' + en.maxHp;
     });
 
-    const startBtn = stageEl.querySelector('[data-action="battle-start"]');
-    if (startBtn) startBtn.style.display = S.phase === 'ready' ? 'inline-flex' : 'none';
+    stageEl.classList.toggle('is-ready', S.phase === 'ready');
+    stageEl.classList.toggle('is-fighting', S.phase === 'fighting');
     const hint = stageEl.querySelector('.bt-board-hint');
     if (hint) hint.style.display = S.phase === 'ready' ? 'block' : 'none';
+    paintOrb(stageEl);
 
     const p = S.player;
     const hpVal = stageEl.querySelector('.bt-hp-val');
@@ -761,6 +1001,7 @@ const Battle = (() => {
     if (!root) return;
     if (screen === 'map') { renderPathMap(root); return; }
     if (screen === 'dialogue') { renderDialogue(root); return; }
+    if (screen === 'lineup') { renderLineup(root); return; }
     renderFight(root);
   }
 
@@ -838,7 +1079,8 @@ const Battle = (() => {
     }).join('');
 
     // 底部选中关卡情报
-    const selTeam = playerTeam(selStage.allySlots || BATTLE.maxTeamSize);
+    const selCap = allyCap(selStage);
+    const selTeam = playerTeam(selCap);
     const selCleared = !!b.cleared[selStage.id];
     const selUnlocked = isStageUnlocked(selStage.id);
     const allyMiniHtml = selTeam.map((a) =>
@@ -887,7 +1129,7 @@ const Battle = (() => {
             '<div class="bsb-reward">奖励 ◆' + selStage.reward.gems + ' · ✦' + selStage.reward.starlight + ((!selCleared && selStage.firstBonus) ? ' · 首通星券+' + selStage.firstBonus.tickets : '') + '</div>' +
           '</div>' +
           '<div class="bsb-matchup">' +
-            '<div class="bsb-side"><span>我方出战(' + selStage.allySlots + ')</span><div class="bsb-minis">' + allyMiniHtml + '</div></div>' +
+            '<div class="bsb-side"><span>我方出战(' + selCap + ')</span><div class="bsb-minis">' + allyMiniHtml + '</div></div>' +
             '<span class="bsb-vs">VS</span>' +
             '<div class="bsb-side right"><span>敌方阵容(' + selStage.enemies.length + ')</span><div class="bsb-minis">' + enemyMiniHtml + '</div></div>' +
           '</div>' +
@@ -899,16 +1141,36 @@ const Battle = (() => {
   }
 
   /* ---------- 2. DIALOGUE ---------- */
+  function dlgCard(img, name, boss) {
+    return '<figure class="dlg-card' + (boss ? ' is-boss' : '') + '"><img src="' + img + '" alt="' + name + '"><figcaption>' + name + '</figcaption></figure>';
+  }
+
   function renderDialogue(root) {
     if (!S) return;
     const st = S.stage;
     const list = st.dialogues || [];
     const cur = list[dialogueIdx] || list[0];
     const isLast = dialogueIdx >= list.length - 1;
-    const bossOrMainEnemy = S.enemies.find((e) => e.unit.isBoss) || S.enemies[0];
-    const leadAlly = S.player.team[0];
-
+    const enemyTalk = cur.side === 'enemy';
     const dots = list.map((_, i) => '<i class="' + (i === dialogueIdx ? 'on' : '') + '"></i>').join('');
+
+    const enemyCards = S.enemies.map((en) => dlgCard(en.unit.img, en.unit.name, en.unit.isBoss)).join('');
+    const allyCards = S.player.team.map((a) => dlgCard(a.card.img, a.card.name, false)).join('');
+
+    const bubble =
+      '<div class="bt-dialogue-box glass">' +
+        '<div class="bdb-head">' +
+          '<span class="bdb-name ' + cur.side + '">' + cur.speaker + '</span>' +
+          '<span class="bdb-title">' + cur.title + '</span>' +
+          '<span class="bdb-step">' + (dialogueIdx + 1) + ' / ' + list.length + '</span>' +
+        '</div>' +
+        '<p class="bdb-text">' + cur.text + '</p>' +
+        '<div class="bdb-foot">' +
+          '<div class="bdb-dots">' + dots + '</div>' +
+          '<span class="bdb-tap-tip">轻触继续</span>' +
+          '<span class="bt-btn bdb-next-pill">' + (isLast ? '进入战场' : '下一句') + ' <svg><use href="#i-chevron"/></svg></span>' +
+        '</div>' +
+      '</div>';
 
     root.innerHTML =
       '<div class="bt-dialogue-screen">' +
@@ -920,35 +1182,180 @@ const Battle = (() => {
           '</div>' +
           '<button class="bt-btn ghost bt-skip-btn" data-action="battle-skip-dialogue">跳过剧情</button>' +
         '</div>' +
-
         '<div class="bt-dialogue-stage" data-action="battle-next-dialogue">' +
-          '<div class="bt-dlg-enemy' + (cur.side === 'enemy' ? ' is-speaking' : ' is-dim') + '">' +
-            '<div class="bde-portrait" style="background-image:url(' + bossOrMainEnemy.unit.img + ')"></div>' +
-            '<div class="bde-meta">' +
-              '<div class="bde-tag">' + (bossOrMainEnemy.unit.isBoss ? '主 BOSS' : '圣域妖灵') + ' · ' + bossOrMainEnemy.unit.name + '</div>' +
-              '<p class="bde-lore">' + st.lore + '</p>' +
-            '</div>' +
+          '<div class="dlg-corner dlg-enemy' + (enemyTalk ? ' is-speaking' : ' is-dim') + '">' +
+            '<div class="dlg-cards">' + enemyCards + '</div>' +
+            (enemyTalk ? bubble : '') +
           '</div>' +
-
-          '<div class="bt-dialogue-box glass">' +
-            '<div class="bdb-head">' +
-              '<span class="bdb-name ' + cur.side + '">' + cur.speaker + '</span>' +
-              '<span class="bdb-title">' + cur.title + '</span>' +
-              '<span class="bdb-step">' + (dialogueIdx + 1) + ' / ' + list.length + '</span>' +
-            '</div>' +
-            '<p class="bdb-text">' + cur.text + '</p>' +
-            '<div class="bdb-foot">' +
-              '<div class="bdb-dots">' + dots + '</div>' +
-              '<span class="bdb-tap-tip">轻触继续</span>' +
-              '<span class="bt-btn bdb-next-pill">' + (isLast ? '进入战场' : '下一句') + ' <svg><use href="#i-chevron"/></svg></span>' +
-            '</div>' +
-          '</div>' +
-
-          '<div class="bt-dlg-ally' + (cur.side === 'player' ? ' is-speaking' : ' is-dim') + '">' +
-            '<div class="bda-portrait" style="background-image:url(' + leadAlly.card.img + ')"></div>' +
-            '<div class="bda-label">出战主力 · ' + leadAlly.card.name + '</div>' +
+          '<div class="dlg-corner dlg-player' + (!enemyTalk ? ' is-speaking' : ' is-dim') + '">' +
+            (!enemyTalk ? bubble : '') +
+            '<div class="dlg-cards">' + allyCards + '</div>' +
           '</div>' +
         '</div>' +
+      '</div>';
+  }
+
+  function rebuildReadyTeam(ids) {
+    if (!S || S.phase !== 'ready') return;
+    const cap = allyCap(S.stage);
+    const unique = [];
+    ids.forEach((id) => {
+      if (state.owned[id] && CARD_MAP[id] && unique.indexOf(id) < 0 && unique.length < cap) unique.push(id);
+    });
+    if (!unique.length) {
+      toast('至少保留 1 张上阵卡牌', 'info', 'swords');
+      return;
+    }
+    const ownedMap = state.owned;
+    S.player.team = unique.map((id) => ({
+      uid: 'p_' + id,
+      card: CARD_MAP[id],
+      star: ownedMap[id].star || 1,
+      level: ownedMap[id].level || 1,
+      awake: ownedMap[id].awake || 0,
+    }));
+    const totalTeamPower = S.player.team.reduce((s, a) => s + cardPower(a.card, a.star, a.level, a.awake), 0);
+    const enemyRoundAtk = S.enemies.reduce((s, e) => s + e.atk, 0);
+    const maxHp = Math.max(
+      Math.round(BATTLE.playerBaseHp + totalTeamPower * 0.16),
+      Math.round(enemyRoundAtk * 5.2)
+    );
+    S.player.maxHp = maxHp;
+    S.player.hp = maxHp;
+    S.player.shield = 0;
+    S.player.combo = 0;
+    S.pendingUltimate = false;
+    rememberLineup(unique);
+    render();
+  }
+
+  function rememberLineup(ids) {
+    if (typeof state === 'undefined' || !state) return;
+    const rest = (state.mainDeck || []).filter((id) => ids.indexOf(id) < 0 && state.owned[id] && CARD_MAP[id]);
+    state.mainDeck = ids.concat(rest).slice(0, BATTLE.maxTeamSize);
+    if (typeof save === 'function') save();
+  }
+
+  function toggleLineupCard(cardId) {
+    if (!S || S.phase !== 'ready') return;
+    if (S.player.team.some((a) => a.isTrial)) {
+      toast('试炼小队不可调整，获得卡牌后即可自选阵容', 'info', 'lock');
+      return;
+    }
+    const cap = allyCap(S.stage);
+    const ids = S.player.team.map((a) => a.card.id);
+    const idx = ids.indexOf(cardId);
+    if (idx >= 0) {
+      if (ids.length <= 1) {
+        toast('至少保留 1 张上阵卡牌', 'info', 'swords');
+        return;
+      }
+      ids.splice(idx, 1);
+    } else if (ids.length < cap) {
+      ids.push(cardId);
+    } else {
+      ids[ids.length - 1] = cardId;
+      toast('本关最多 ' + cap + ' 张，已替换最后一位', 'info', 'swords');
+    }
+    SFX.click();
+    rebuildReadyTeam(ids);
+  }
+
+  function ownedLineupIds() {
+    const ownedIds = Object.keys(state.owned || {}).filter((id) => CARD_MAP[id]);
+    ownedIds.sort((a, b) => {
+      const am = state.mainDeck.indexOf(a) >= 0 ? 1 : 0;
+      const bm = state.mainDeck.indexOf(b) >= 0 ? 1 : 0;
+      if (am !== bm) return bm - am;
+      const oa = state.owned[a], ob = state.owned[b];
+      return cardPower(CARD_MAP[b], ob.star, ob.level, ob.awake) - cardPower(CARD_MAP[a], oa.star, oa.level, oa.awake);
+    });
+    return ownedIds;
+  }
+
+  function roleName(role) {
+    if (role === 'heal') return '治疗';
+    if (role === 'def') return '防御';
+    return '攻击';
+  }
+
+  function renderLineup(root) {
+    if (!S) return;
+    const cap = allyCap(S.stage);
+    const selected = S.player.team.map((a) => a.card.id);
+    const slots = [];
+    for (let i = 0; i < cap; i++) {
+      const id = selected[i];
+      if (!id || !CARD_MAP[id]) {
+        slots.push(
+          '<div class="lu-eq is-empty"><div class="lu-eq-art"><span>' + (i + 1) + '</span></div><b>空位</b><em>点击下方上阵</em></div>'
+        );
+      } else {
+        const c = CARD_MAP[id];
+        slots.push(
+          '<button type="button" class="lu-eq" data-action="battle-lineup" data-card="' + id + '">' +
+            '<div class="lu-eq-art"><i>' + (i + 1) + '</i><img src="' + c.img + '" alt="' + c.name + '"></div>' +
+            '<b>' + c.name + '</b><em>' + c.rarity + ' · ' + roleName(c.role) + '</em>' +
+          '</button>'
+        );
+      }
+    }
+
+    const rarities = [
+      ['ALL', '全部'],
+      ['R', 'R'],
+      ['SR', 'SR'],
+      ['SSR', 'SSR'],
+    ];
+    const roles = [
+      ['ALL', '全部'],
+      ['atk', '攻击'],
+      ['heal', '治疗'],
+      ['def', '防御'],
+    ];
+    const rarityTabs = rarities.map(([key, label]) =>
+      '<button type="button" class="lu-tab' + (lineupFilter.rarity === key ? ' on' : '') + '" data-action="battle-lineup-rarity" data-rarity="' + key + '">' + label + '</button>'
+    ).join('');
+    const roleTabs = roles.map(([key, label]) =>
+      '<button type="button" class="lu-tab role' + (lineupFilter.role === key ? ' on' : '') + '" data-action="battle-lineup-role" data-role="' + key + '">' + label + '</button>'
+    ).join('');
+
+    const cards = ownedLineupIds().filter((id) => {
+      const c = CARD_MAP[id];
+      if (lineupFilter.rarity !== 'ALL' && c.rarity !== lineupFilter.rarity) return false;
+      if (lineupFilter.role !== 'ALL' && c.role !== lineupFilter.role) return false;
+      return true;
+    }).map((id) => {
+      const c = CARD_MAP[id];
+      const order = selected.indexOf(id);
+      const own = state.owned[id];
+      return '<button type="button" class="lu-card' + (order >= 0 ? ' is-on' : '') + '" data-action="battle-lineup" data-card="' + id + '" data-rarity="' + c.rarity + '">' +
+        (order >= 0 ? '<i class="lu-order">' + (order + 1) + '</i>' : '') +
+        '<img src="' + c.img + '" alt="">' +
+        '<b>' + c.name + '</b>' +
+        '<em>' + roleName(c.role) + ' · Lv.' + (own.level || 1) + '</em>' +
+      '</button>';
+    }).join('');
+
+    root.innerHTML =
+      '<div class="bt-lineup-screen">' +
+        '<div class="bt-hud">' +
+          '<button class="bt-back" data-action="battle-lineup-back" aria-label="返回"><svg><use href="#i-back"/></svg></button>' +
+          '<div class="bt-hud-mid">' +
+            '<div class="bt-hud-title">阵容配置</div>' +
+            '<div class="bt-hud-sub">' + S.stage.num + ' · 已装备 ' + selected.length + ' / ' + cap + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<section class="lu-top">' +
+          '<div class="lu-top-h">已装备</div>' +
+          '<div class="lu-equipped is-' + cap + '">' + slots.join('') + '</div>' +
+        '</section>' +
+        '<section class="lu-bank">' +
+          '<div class="lu-tabs">' + rarityTabs + '</div>' +
+          '<div class="lu-tabs sub">' + roleTabs + '</div>' +
+          '<div class="lu-grid">' + (cards || '<div class="bt-lineup-empty">这个分类里还没有卡牌</div>') + '</div>' +
+          '<button type="button" class="bt-btn lu-confirm" data-action="battle-lineup-back">确认出战</button>' +
+        '</section>' +
       '</div>';
   }
 
@@ -988,8 +1395,11 @@ const Battle = (() => {
     const shPct = Math.max(0, Math.min(100, (p.shield / p.maxHp) * 100));
     const energyPct = Math.min(100, (p.energy / BATTLE.energyMax) * 100);
 
+    const phaseClass = S.phase === 'ready' ? ' is-ready' : (S.phase === 'fighting' ? ' is-fighting' : '');
+    const capNow = allyCap(st);
+
     root.innerHTML =
-      '<div class="battle-stage">' +
+      '<div class="battle-stage' + phaseClass + '">' +
         '<div class="bt-hud">' +
           '<button class="bt-back" data-action="battle-quit" aria-label="撤退"><svg><use href="#i-back"/></svg></button>' +
           '<div class="bt-hud-mid">' +
@@ -1005,35 +1415,47 @@ const Battle = (() => {
           '<div class="bt-chessboard">' +
             '<div class="bt-chess-grid"></div>' +
             '<div class="bt-chess-seal"></div>' +
-            '<div class="bt-board-hint"' + (S.phase === 'ready' ? '' : ' style="display:none"') + '>点击下方「开始战斗」，卡牌将飞入棋盘出击</div>' +
+            '<div class="bt-board-hint"' + (S.phase === 'ready' ? '' : ' style="display:none"') + '>左下配置阵容，底部圆钮开战</div>' +
             '<div class="bt-status-pill">' + S.statusText + '</div>' +
           '</div>' +
 
-          '<div class="bt-player-zone">' +
-            '<div class="bt-start-row">' +
-              '<button class="bt-btn bt-start-btn" data-action="battle-start"' + (S.phase === 'ready' ? '' : ' style="display:none"') + '>' +
-                '<svg><use href="#i-play"/></svg>开始战斗' +
-              '</button>' +
-            '</div>' +
+          '<div class="bt-player-dock">' +
             '<div class="bt-player-cards" id="bt-player-cards" data-count="' + p.team.length + '"></div>' +
-          '</div>' +
-
-          '<div class="bt-player-hud">' +
-            '<div class="bt-hud-hp glass">' +
-              '<div class="bhp-head"><span>生命 <em class="bt-shield-pill" style="display:' + (p.shield > 0 ? 'inline-flex' : 'none') + '">盾 ' + p.shield + '</em></span><b class="bt-hp-val">' + p.hp + ' / ' + p.maxHp + '</b></div>' +
-              '<div class="bt-hp-bar">' +
-                '<div class="bt-hp-fill' + (hpPct <= 30 ? ' low' : '') + '" style="width:' + hpPct + '%"></div>' +
-                '<div class="bt-shield-fill" style="width:' + shPct + '%"></div>' +
+            '<div class="bt-ready-tools">' +
+              '<button type="button" class="bt-lineup-open" data-action="battle-open-lineup">' +
+                '<b>阵容</b><span>配置</span>' +
+              '</button>' +
+              '<span class="bt-ready-cap">本关可上 <b>' + capNow + '</b> 张 · 已选 ' + p.team.length + '</span>' +
+            '</div>' +
+            '<div class="bt-player-hud">' +
+              '<div class="bt-hud-hp glass">' +
+                '<div class="bhp-head"><span>生命 <em class="bt-shield-pill" style="display:' + (p.shield > 0 ? 'inline-flex' : 'none') + '">盾 ' + p.shield + '</em></span><b class="bt-hp-val">' + p.hp + ' / ' + p.maxHp + '</b></div>' +
+                '<div class="bt-hp-bar">' +
+                  '<div class="bt-hp-fill' + (hpPct <= 30 ? ' low' : '') + '" style="width:' + hpPct + '%"></div>' +
+                  '<div class="bt-shield-fill" style="width:' + shPct + '%"></div>' +
+                '</div>' +
+              '</div>' +
+              '<div class="bt-hud-skills glass">' +
+                '<div class="bsk-head"><span>圣能</span><b class="bt-skill-energy-val">' + p.energy + ' / ' + BATTLE.energyMax + '</b></div>' +
+                '<div class="bsk-bar"><div class="bt-skill-energy-fill" style="width:' + energyPct + '%"></div></div>' +
+                '<div class="bsk-row">' + skillsHtml + '</div>' +
               '</div>' +
             '</div>' +
-            '<div class="bt-hud-skills glass">' +
-              '<div class="bsk-head"><span>圣能</span><b class="bt-skill-energy-val">' + p.energy + ' / ' + BATTLE.energyMax + '</b></div>' +
-              '<div class="bsk-bar"><div class="bt-skill-energy-fill" style="width:' + energyPct + '%"></div></div>' +
-              '<div class="bsk-row">' + skillsHtml + '</div>' +
+            '<div class="bt-orb-wrap">' +
+              '<button type="button" class="bt-orb is-ready" data-action="battle-orb" aria-label="战斗">' +
+                '<svg class="bt-orb-svg" viewBox="0 0 100 100" aria-hidden="true">' +
+                  '<circle class="bt-orb-track" cx="50" cy="50" r="44"></circle>' +
+                  '<circle class="bt-orb-progress" cx="50" cy="50" r="44"></circle>' +
+                '</svg>' +
+                '<span class="bt-orb-face"><b class="orb-go">战斗</b></span>' +
+              '</button>' +
+              '<div class="bt-orb-caption">开战</div>' +
             '</div>' +
           '</div>' +
         '</div>' +
       '</div>';
+
+    paintOrb(root.querySelector('.battle-stage') || root);
 
     const cardsHost = root.querySelector('#bt-player-cards');
     if (cardsHost) {
@@ -1073,36 +1495,124 @@ const Battle = (() => {
   /* =========================================================
      RESULT OVERLAY
      ========================================================= */
-  function renderResult() {
+  function openFinale(step) {
+    if (!lastResult) return;
+    finaleToken += 1;
+    const token = finaleToken;
+    lastResult.step = step;
+    paintFinale();
+    if (step === 'confetti') {
+      T(() => {
+        if (token !== finaleToken || !lastResult || lastResult.step !== 'confetti') return;
+        openFinale('stats');
+      }, 2200);
+    }
+  }
+
+  function confettiHtml(win) {
+    const colors = win
+      ? ['#ffd166', '#ff8fc4', '#7df9ff', '#fff', '#c4b5fd', '#86efac']
+      : ['#9aa4c7', '#7dd3fc', '#c7cff0', '#ffffff'];
+    let bits = '';
+    for (let i = 0; i < 64; i++) {
+      const color = colors[i % colors.length];
+      const left = Math.round((i * 37) % 100);
+      const delay = ((i % 10) * 0.06).toFixed(2);
+      const dur = (1.5 + (i % 5) * 0.22).toFixed(2);
+      const rot = (i * 47) % 360;
+      bits += '<i style="left:' + left + '%;background:' + color + ';animation-delay:' + delay + 's;animation-duration:' + dur + 's;transform:rotate(' + rot + 'deg)"></i>';
+    }
+    return '<div class="bt-confetti">' + bits + '</div>';
+  }
+
+  function statRowsHtml(team) {
+    const maxD = Math.max(1, ...team.map((a) => a.dmg));
+    const maxH = Math.max(1, ...team.map((a) => a.heal));
+    const maxT = Math.max(1, ...team.map((a) => a.taken));
+    return team.map((a) => {
+      const dPct = Math.round(a.dmg / maxD * 100);
+      const hPct = Math.round(a.heal / maxH * 100);
+      const tPct = Math.round(a.taken / maxT * 100);
+      return '<div class="br-row">' +
+        '<img src="' + a.img + '" alt="' + a.name + '">' +
+        '<div class="br-main">' +
+          '<div class="br-name"><b>' + a.name + '</b><em>' + a.rarity + ' · ' + roleName(a.role) + '</em></div>' +
+          '<div class="br-line"><span>伤害</span><div class="br-track"><i class="dmg" style="width:' + dPct + '%"></i></div><b>' + a.dmg + '</b></div>' +
+          '<div class="br-line"><span>治疗</span><div class="br-track"><i class="heal" style="width:' + hPct + '%"></i></div><b>' + a.heal + '</b></div>' +
+          '<div class="br-line"><span>承伤</span><div class="br-track"><i class="taken" style="width:' + tPct + '%"></i></div><b>' + a.taken + '</b></div>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  function paintFinale() {
     if (!lastResult) return;
     const existing = document.getElementById('bt-result');
     if (existing) existing.remove();
     const r = lastResult;
     const win = r.outcome === 'win';
     const stage = r.stage;
-
+    const team = r.team || [];
     const el = document.createElement('div');
     el.id = 'bt-result';
-    el.className = 'bt-result show';
+    el.className = 'bt-result show step-' + (r.step || 'confetti');
 
+    if (r.step === 'confetti') {
+      el.innerHTML =
+        confettiHtml(win) +
+        '<button type="button" class="bt-finale-skip" data-action="battle-finale-next">' +
+          '<b>' + (win ? '胜利' : '结束') + '</b>' +
+          '<span>撒花</span>' +
+        '</button>';
+      document.body.appendChild(el);
+      if (win) SFX.victory(); else SFX.defeat();
+      return;
+    }
+
+    if (r.step === 'stats') {
+      const sumD = team.reduce((s, a) => s + a.dmg, 0);
+      const sumH = team.reduce((s, a) => s + a.heal, 0);
+      const sumT = team.reduce((s, a) => s + a.taken, 0);
+      el.innerHTML =
+        '<div class="bt-result-card glass br-sheet">' +
+          '<div class="bt-result-badge">战斗数据</div>' +
+          '<div class="bt-result-title">' + (win ? '伤害对比' : '本场结算') + '</div>' +
+          '<div class="br-totals">' +
+            '<span>伤害 <b>' + sumD + '</b></span>' +
+            '<span>治疗 <b>' + sumH + '</b></span>' +
+            '<span>承伤 <b>' + sumT + '</b></span>' +
+          '</div>' +
+          '<div class="br-list">' + (statRowsHtml(team) || '<div class="bt-lineup-empty">没有出战卡牌</div>') + '</div>' +
+          '<button type="button" class="bt-btn br-next" data-action="battle-finale-next">查看 MVP</button>' +
+        '</div>';
+      document.body.appendChild(el);
+      return;
+    }
+
+    const ranked = team.slice().sort((a, b) => cardScore(b) - cardScore(a));
+    const mvp = ranked[0];
     let rewardsHtml = '';
-    if (win) {
+    if (win && r.reward) {
       rewardsHtml = '<div class="bt-result-rewards">' +
         '<div class="bt-reward-row"><span>◆ 钻石</span><b>+' + r.reward.gems + '</b></div>' +
         '<div class="bt-reward-row"><span>✦ 星辉</span><b>+' + r.reward.starlight + '</b></div>' +
         ((r.extra && r.extra.tickets) ? '<div class="bt-reward-row"><span>✦ 首通奖励 星券</span><b>+' + r.extra.tickets + '</b></div>' : '') +
       '</div>';
     }
-
     const nextIdx = stageIndex(stage.id) + 1;
     const hasNext = win && nextIdx < STAGES.length && isStageUnlocked(STAGES[nextIdx].id);
-
     el.innerHTML =
       '<div class="bt-result-card glass' + (win ? '' : ' lose') + '">' +
         '<div class="bt-result-burst"></div>' +
-        '<div class="bt-result-badge">' + (win ? 'SANCTUARY CLEARED' : 'DEFEAT') + '</div>' +
-        '<div class="bt-result-title">' + (win ? '净化胜利' : '圣光黯淡') + '</div>' +
-        '<div class="bt-result-sub">' + (win ? ('通关「' + stage.num + ' · ' + stage.name + '」· 用时 ' + r.turn + ' 回合') : '去卡集升级、升星或觉醒你的主卡，再回来挑战吧') + '</div>' +
+        (mvp
+          ? '<div class="mvp-wrap">' +
+              '<img src="' + mvp.img + '" alt="' + mvp.name + '">' +
+              '<em>MVP</em>' +
+            '</div>' +
+            '<div class="bt-result-title">' + mvp.name + '</div>' +
+            '<div class="bt-result-sub">贡献最高 · 伤害 ' + mvp.dmg + ' · 治疗 ' + mvp.heal + ' · 承伤 ' + mvp.taken + '</div>'
+          : '<div class="bt-result-title">' + (win ? '净化胜利' : '圣光黯淡') + '</div>') +
+        '<div class="bt-result-sub">' + (win ? '通关' : '止步') + '「' + stage.num + ' · ' + stage.name + '」· ' + r.turn + ' 回合</div>' +
         rewardsHtml +
         '<div class="bt-result-actions">' +
           '<button class="bt-btn ghost" data-action="battle-back-map">返回地图</button>' +
@@ -1112,7 +1622,6 @@ const Battle = (() => {
         '</div>' +
       '</div>';
     document.body.appendChild(el);
-    if (win) SFX.victory(); else SFX.defeat();
   }
 
   /* =========================================================
@@ -1144,7 +1653,47 @@ const Battle = (() => {
         enterFightScreen();
         break;
       case 'battle-start':
-        startAutoBattle();
+      case 'battle-orb':
+        onOrb();
+        break;
+      case 'battle-finale-next':
+        if (!lastResult) break;
+        SFX.click();
+        if (lastResult.step === 'confetti') openFinale('stats');
+        else if (lastResult.step === 'stats') openFinale('mvp');
+        break;
+      case 'battle-open-lineup':
+        if (!S || S.phase !== 'ready') break;
+        if (S.player.team.some((a) => a.isTrial)) {
+          toast('试炼小队不可调整，获得卡牌后即可自选阵容', 'info', 'lock');
+          break;
+        }
+        lineupFilter = { rarity: 'ALL', role: 'ALL' };
+        screen = 'lineup';
+        SFX.click();
+        render();
+        break;
+      case 'battle-lineup-rarity':
+        if (screen !== 'lineup') break;
+        lineupFilter.rarity = el.dataset.rarity || 'ALL';
+        SFX.click();
+        render();
+        break;
+      case 'battle-lineup-role':
+        if (screen !== 'lineup') break;
+        lineupFilter.role = el.dataset.role || 'ALL';
+        SFX.click();
+        render();
+        break;
+      case 'battle-lineup-back':
+        if (screen === 'lineup') {
+          screen = 'fight';
+          SFX.click();
+          render();
+        }
+        break;
+      case 'battle-lineup':
+        toggleLineupCard(el.dataset.card);
         break;
       case 'battle-speed':
         speedMul = speedMul === 1 ? 2 : 1;

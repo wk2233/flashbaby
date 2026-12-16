@@ -510,6 +510,12 @@
 .card.is-locked::before,
 .card.is-locked .fx-prism,
 .card.is-locked .fx-holo,
+.showcase-stage .sc-item:not(.is-center) .fx-shine,
+.showcase-stage .sc-item:not(.is-center) .fx-shine.s2{
+  display:none !important;
+  animation:none !important;
+  opacity:0 !important;
+}
 .card.is-locked .fx-shine,
 .card.is-locked .fx-sparkle,
 .card.is-locked .fx-glare{ display:none; }

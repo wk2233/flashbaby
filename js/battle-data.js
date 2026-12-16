@@ -53,6 +53,31 @@ const CARD_ELEMENT = {
   mon_golem:       'shadow',
   sr_mon_drake:    'flame',
   ssr_mon_aster:   'light',
+  pet_xingrong:    'light',
+  pet_yanwan:      'flame',
+  pet_shuangli:    'frost',
+  pet_qinglin:     'frost',
+  pet_yinglu:      'light',
+  yokai_jiuwei:    'flame',
+  yokai_kappa:     'frost',
+  yokai_boruo:     'shadow',
+  yokai_huashu:    'light',
+  yokai_jiangshi:  'shadow',
+  boss_ronghe:     'flame',
+  boss_shuanghai:  'frost',
+  boss_xukong:     'shadow',
+  boss_leiting:    'light',
+  boss_shenyuan:   'shadow',
+  male_baize:      'frost',
+  male_jinqi:      'flame',
+  male_chaofeng:   'light',
+  male_xinghang:   'light',
+  male_yema:       'shadow',
+  beauty_feitian:  'light',
+  beauty_gothic:   'shadow',
+  beauty_jishi:    'flame',
+  beauty_yulin:    'frost',
+  beauty_shizhuang:'shadow',
 };
 
 /* ---------------- battle balance ---------------- */
@@ -61,7 +86,7 @@ const BATTLE = {
   energyMax: 100,
   energyStart: 30,
   energyPerCard: 15,
-  maxTeamSize: 3,
+  maxTeamSize: 5,
 };
 
 /* ---------------- player active skills ---------------- */
@@ -132,6 +157,32 @@ const CARD_SKILLS = {
   mon_golem:       { name: '岩盾重砸', type: 'shieldStrike', shield: 24, mul: 0.98, desc: '石拳重击目标并激活符文岩甲护盾。' },
   sr_mon_drake:    { name: '晶焰吐息', type: 'aoe',          mul: 0.86, desc: '喷吐绯红晶焰，对敌方全体造成灼烧打击。' },
   ssr_mon_aster:   { name: '星环铁壁', type: 'shieldStrike', shield: 56, mul: 1.02, isAoe: true, desc: '召唤星环震荡全体敌人，并展开超厚星环护盾。' },
+
+  pet_xingrong:    { name: '星绒抚慰', type: 'healStrike', heal: 16, mul: 0.96, desc: '星屑轻抚敌阵，并为全队回复生命。' },
+  pet_yanwan:      { name: '焰尾扑击', type: 'strike', mul: 1.14, desc: '火焰尾巴扑向单体敌人。' },
+  pet_shuangli:    { name: '霜羽结界', type: 'shieldStrike', shield: 20, mul: 0.90, desc: '展开冰羽护盾，挡下反击。' },
+  pet_qinglin:     { name: '青鳞吐息', type: 'healStrike', heal: 22, mul: 1.05, desc: '青雾笼罩棋盘，打击并稳定回复。' },
+  pet_yinglu:      { name: '萤角冲撞', type: 'strike', mul: 1.12, desc: '带着萤火冲撞前排。' },
+  yokai_jiuwei:    { name: '九尾灯火', type: 'aoe', mul: 0.82, desc: '九盏灯火同时烧向全体敌人。' },
+  yokai_kappa:     { name: '河童水皿', type: 'shieldStrike', shield: 18, mul: 0.94, desc: '水膜护盾吸收冲击。' },
+  yokai_boruo:     { name: '般若怒斩', type: 'pierce', mul: 1.28, desc: '鬼面直斩，穿透护甲。' },
+  yokai_huashu:    { name: '花树回春', type: 'healStrike', heal: 24, mul: 1.02, desc: '落花击敌，并回复较多生命。' },
+  yokai_jiangshi:  { name: '符纸僵击', type: 'strike', mul: 1.10, desc: '僵直突进，打出沉重一击。' },
+  boss_ronghe:     { name: '熔核吐息', type: 'pierce', mul: 1.42, desc: '熔核龙息倾泻，重创单体。' },
+  boss_shuanghai:  { name: '霜骸壁垒', type: 'shieldStrike', shield: 48, mul: 1.00, desc: '冰骨巨盾震开敌人。' },
+  boss_xukong:     { name: '虚空凝视', type: 'aoe', mul: 0.90, desc: '巨眼扫过全体敌人。' },
+  boss_leiting:    { name: '雷霆连斩', type: 'double', mul: 0.74, desc: '雷枪两段连斩。' },
+  boss_shenyuan:   { name: '深渊潮汐', type: 'shieldStrike', shield: 50, mul: 0.98, isAoe: true, desc: '潮汐震荡全体，并展开厚盾。' },
+  male_baize:      { name: '白泽剑气', type: 'strike', mul: 1.18, desc: '一道清冽剑气贯穿目标。' },
+  male_jinqi:      { name: '烬骑守阵', type: 'shieldStrike', shield: 30, mul: 1.04, desc: '余烬护盾护住全队。' },
+  male_chaofeng:   { name: '潮风治愈', type: 'healStrike', heal: 16, mul: 0.98, desc: '海风拂过，轻击并回复。' },
+  male_xinghang:   { name: '星航祷歌', type: 'superAoe', heal: 26, mul: 0.90, desc: '星歌覆盖全场，群体伤害并治疗。' },
+  male_yema:       { name: '夜码脉冲', type: 'pierce', mul: 1.22, desc: '数据脉冲穿透护甲。' },
+  beauty_feitian:  { name: '飞天散花', type: 'superAoe', heal: 30, mul: 0.95, desc: '飘带与花雨治愈全队并打击敌阵。' },
+  beauty_gothic:   { name: '玫瑰刺', type: 'pierce', mul: 1.24, desc: '黑玫瑰刺入单体核心。' },
+  beauty_jishi:    { name: '机师连射', type: 'double', mul: 0.70, desc: '座舱火力两段连射。' },
+  beauty_yulin:    { name: '雨林祝祷', type: 'healStrike', heal: 24, mul: 1.06, desc: '暴雨祝祷，强力回复并打击。' },
+  beauty_shizhuang:{ name: '时装裁击', type: 'strike', mul: 1.08, desc: '干净利落的一记裁切。' },
 };
 
 /* ---------------- religious enemy units ---------------- */
@@ -319,8 +370,33 @@ const ENEMY_UNITS = {
   },
 };
 
+[
+  ['pet_xingrong', '星绒', '星云灵猫', false, 'light', '星绒抚慰'],
+  ['pet_yanwan', '焰丸', '灯会火狐', false, 'flame', '焰尾扑击'],
+  ['pet_shuangli', '霜梨', '雪夜枭宠', false, 'frost', '霜羽结界'],
+  ['pet_qinglin', '青鳞', '茶杯小龙', false, 'frost', '青鳞吐息'],
+  ['pet_yinglu', '萤鹿', '暮野幼鹿', false, 'light', '萤角冲撞'],
+  ['yokai_jiuwei', '九尾灯狐', '神社狐兽', false, 'flame', '九尾灯火'],
+  ['yokai_kappa', '河童', '荷塘水妖', false, 'frost', '河童水皿'],
+  ['yokai_boruo', '般若', '怒面鬼罗', false, 'shadow', '般若怒斩'],
+  ['yokai_huashu', '花树妖', '樱苔树精', false, 'light', '花树回春'],
+  ['yokai_jiangshi', '僵尸', '月下官僵', false, 'shadow', '符纸僵击'],
+  ['boss_ronghe', '熔核龙王', '火山灾厄 · BOSS', true, 'flame', '熔核吐息'],
+  ['boss_shuanghai', '霜骸巨像', '冰原泰坦 · BOSS', true, 'frost', '霜骸壁垒'],
+  ['boss_xukong', '虚空观星者', '星环巨眼 · BOSS', true, 'shadow', '虚空凝视'],
+  ['boss_leiting', '雷霆机神', '黑金魔神 · BOSS', true, 'light', '雷霆连斩'],
+  ['boss_shenyuan', '深渊祀主', '沉没主教 · BOSS', true, 'shadow', '深渊潮汐'],
+].forEach((row) => {
+  const [id, name, title, isBoss, el, skillName] = row;
+  ENEMY_UNITS[id] = {
+    id, name, title, isBoss, el, skillName,
+    img: 'assets/cards/generated/' + id + '.jpg',
+    motif: 'card',
+  };
+});
+
 Object.values(ENEMY_UNITS).forEach((u) => {
-  u.img = enemyPortraitSvg(u);
+  if (!u.img) u.img = enemyPortraitSvg(u);
 });
 
 /* ---------------- 故事模式章节与圆形路径关卡 ---------------- */
@@ -404,12 +480,12 @@ const CHAPTERS = [
     name: '晦月修道院',
     sub: 'ABBEY OF THE VEILED MOON',
     religionTag: '苦修秘教 · 晦月忏悔',
-    desc: '第 Ⅱ 章共 4 关 · 从 2v2 试炼推进至 3v3 满编，第 4 关迎战晦月大司祭塞勒涅 BOSS。',
+    desc: '第 Ⅱ 章共 4 关 · 上阵数只增不减，由 3 人增至 4 人，第 4 关迎战晦月大司祭塞勒涅 BOSS。',
     color: '#a78bfa',
     stages: [
       {
-        id: 'c2_s1', chapterId: 'ch2', num: '2-1', name: '忏悔石门', rank: '2v2 外院',
-        allySlots: 2, format: '2v2',
+        id: 'c2_s1', chapterId: 'ch2', num: '2-1', name: '忏悔石门', rank: '3v2 外院',
+        allySlots: 3, format: '3v2',
         lore: '修道院外门由两株荆棘悔灵把守，审视来访者的信念。',
         enemies: [
           { unit: 'thorn_spirit', hp: 250, atk: 17 },
@@ -437,8 +513,8 @@ const CHAPTERS = [
         firstBonus: { tickets: 2 },
       },
       {
-        id: 'c2_s3', chapterId: 'ch2', num: '2-3', name: '提炉圣歌厅', rank: '3v3 焚香',
-        allySlots: 3, format: '3v3',
+        id: 'c2_s3', chapterId: 'ch2', num: '2-3', name: '提炉圣歌厅', rank: '4v3 焚香',
+        allySlots: 4, format: '4v3',
         lore: '三只香炉暗鸦盘旋歌厅穹顶，注意搭配治疗或防御护盾卡稳住血线。',
         enemies: [
           { unit: 'censor_crow', hp: 265, atk: 19 },
@@ -453,9 +529,9 @@ const CHAPTERS = [
         firstBonus: { tickets: 2 },
       },
       {
-        id: 'c2_s4', chapterId: 'ch2', num: '2-4', name: '晦月忏悔堂', rank: '3v3 · BOSS',
+        id: 'c2_s4', chapterId: 'ch2', num: '2-4', name: '晦月忏悔堂', rank: '4v3 · BOSS',
         isBossStage: true,
-        allySlots: 3, format: '3v3',
+        allySlots: 4, format: '4v3',
         lore: '晦月修道院核心圣所。大司祭塞勒涅与两具诵诗幽影镇守月蚀教座。',
         enemies: [
           { unit: 'choir_phantom', hp: 245, atk: 20 },
@@ -478,12 +554,12 @@ const CHAPTERS = [
     name: '穹顶神域',
     sub: 'EMPYREAN CATHEDRAL',
     religionTag: '七重天穹 · 启示圣座',
-    desc: '第 Ⅲ 章共 4 关 · 高阶试炼全部 3v2 / 3v3，第 4 关终极迎战炽天使梅塔特隆 BOSS。',
+    desc: '第 Ⅲ 章共 4 关 · 上阵数由 4 人增至 5 人，第 4 关终极迎战炽天使梅塔特隆 BOSS。',
     color: '#7df9ff',
     stages: [
       {
-        id: 'c3_s1', chapterId: 'ch3', num: '3-1', name: '七印阶梯', rank: '3v2 云海',
-        allySlots: 3, format: '3v2',
+        id: 'c3_s1', chapterId: 'ch3', num: '3-1', name: '七印阶梯', rank: '4v2 云海',
+        allySlots: 4, format: '4v2',
         lore: '通天白石阶梯前，两尊圣辉碎灵考验朝圣者主力队伍的爆发与续航。',
         enemies: [
           { unit: 'seraph_shard', hp: 390, atk: 24 },
@@ -497,8 +573,8 @@ const CHAPTERS = [
         firstBonus: { tickets: 2 },
       },
       {
-        id: 'c3_s2', chapterId: 'ch3', num: '3-2', name: '圣咏金廊', rank: '3v3 金廊',
-        allySlots: 3, format: '3v3',
+        id: 'c3_s2', chapterId: 'ch3', num: '3-2', name: '圣咏金廊', rank: '5v3 金廊',
+        allySlots: 5, format: '5v3',
         lore: '三道圣辉碎灵交织光之结界，需充分利用升星/觉醒后的主力配合击破。',
         enemies: [
           { unit: 'seraph_shard', hp: 330, atk: 23 },
@@ -512,8 +588,8 @@ const CHAPTERS = [
         firstBonus: { tickets: 2 },
       },
       {
-        id: 'c3_s3', chapterId: 'ch3', num: '3-3', name: '启示石碑林', rank: '3v3 秘林',
-        allySlots: 3, format: '3v3',
+        id: 'c3_s3', chapterId: 'ch3', num: '3-3', name: '启示石碑林', rank: '5v3 秘林',
+        allySlots: 5, format: '5v3',
         lore: '古老七印石卫齐聚石碑林，等待真正能读懂启示的持灯人。',
         enemies: [
           { unit: 'seal_keeper', hp: 380, atk: 25 },
@@ -527,9 +603,9 @@ const CHAPTERS = [
         firstBonus: { tickets: 3 },
       },
       {
-        id: 'c3_s4', chapterId: 'ch3', num: '3-4', name: '终末圣座', rank: '3v3 · 终极BOSS',
+        id: 'c3_s4', chapterId: 'ch3', num: '3-4', name: '终末圣座', rank: '5v3 · 终极BOSS',
         isBossStage: true,
-        allySlots: 3, format: '3v3',
+        allySlots: 5, format: '5v3',
         lore: '穹顶神域至高祭坛！六翼炽天使梅塔特隆率领双翼蚀翼小天使，降下最终启示试炼。',
         enemies: [
           { unit: 'eclipse_cherub', hp: 350, atk: 25 },
@@ -541,6 +617,82 @@ const CHAPTERS = [
           { side: 'player', speaker: '星光司祭（你）', title: '流光传承者', text: '“全员闪耀吧！在终末圣座上，奏响属于我们的星光圣歌！”' },
         ],
         reward: { gems: 420, starlight: 260 },
+        firstBonus: { tickets: 6 },
+      },
+    ],
+  },
+  {
+    id: 'ch4',
+    num: 'CHAPTER IV',
+    roman: 'Ⅳ',
+    name: '灵宠妖域',
+    sub: 'REALM OF BEASTS',
+    religionTag: '新卡试炼 · 宠物 / 妖怪 / Boss',
+    desc: '第 Ⅳ 章共 4 关 · 上阵保持 5 张。依次用宠物、妖怪与 Boss 的实战数值迎敌。',
+    color: '#fca5a5',
+    stages: [
+      {
+        id: 'c4_s1', chapterId: 'ch4', num: '4-1', name: '星绒草甸', rank: '5v3 宠物',
+        allySlots: 5, format: '5v3',
+        lore: '新卡第一战。三只灵宠按治疗、攻击、防御的数值站上草甸，我方维持 5 张上阵。',
+        enemies: [
+          { unit: 'pet_xingrong', hp: 460, atk: 26 },
+          { unit: 'pet_yanwan', hp: 430, atk: 30 },
+          { unit: 'pet_shuangli', hp: 500, atk: 24 },
+        ],
+        dialogues: [
+          { side: 'enemy', speaker: '焰丸', title: '灯会火狐', text: '“嗷，新来的也要排队打一架吗？尾巴已经热好了！”' },
+          { side: 'player', speaker: '星光司祭（你）', title: '流光传承者', text: '“五张卡全部就位。先摸摸这些小家伙的数值深浅。”' },
+        ],
+        reward: { gems: 240, starlight: 150 },
+        firstBonus: { tickets: 2 },
+      },
+      {
+        id: 'c4_s2', chapterId: 'ch4', num: '4-2', name: '荷塘鬼市', rank: '5v3 妖怪',
+        allySlots: 5, format: '5v3',
+        lore: '河童、花树妖与僵尸按防御、治疗、攻击三种数值夹击，上阵数不会比上一关少。',
+        enemies: [
+          { unit: 'yokai_kappa', hp: 560, atk: 30 },
+          { unit: 'yokai_huashu', hp: 540, atk: 28 },
+          { unit: 'yokai_jiangshi', hp: 520, atk: 34 },
+        ],
+        dialogues: [
+          { side: 'enemy', speaker: '河童', title: '荷塘水妖', text: '“嘻，头顶的水还满着。你们五个一起上吧。”' },
+          { side: 'player', speaker: '星光司祭（你）', title: '流光传承者', text: '“妖怪的数值比灵宠硬一截，护盾和治疗都留着。”' },
+        ],
+        reward: { gems: 280, starlight: 180 },
+        firstBonus: { tickets: 2 },
+      },
+      {
+        id: 'c4_s3', chapterId: 'ch4', num: '4-3', name: '灯狐祭坛', rank: '5v2 精英',
+        allySlots: 5, format: '5v2',
+        lore: '九尾灯狐与般若是这章的精英妖怪，群体火焰与穿透斩击会同时压血线。',
+        enemies: [
+          { unit: 'yokai_jiuwei', hp: 780, atk: 36 },
+          { unit: 'yokai_boruo', hp: 720, atk: 40 },
+        ],
+        dialogues: [
+          { side: 'enemy', speaker: '般若', title: '怒面鬼罗', text: '“九盏灯已经点亮。再往前，就是我的刀。”' },
+          { side: 'player', speaker: '星光司祭（你）', title: '流光传承者', text: '“五人满编。先处理般若的穿透，再吃九尾的群体。”' },
+        ],
+        reward: { gems: 320, starlight: 210 },
+        firstBonus: { tickets: 3 },
+      },
+      {
+        id: 'c4_s4', chapterId: 'ch4', num: '4-4', name: '熔核神座', rank: '5v3 · BOSS',
+        isBossStage: true,
+        allySlots: 5, format: '5v3',
+        lore: '熔核龙王坐镇中央，霜骸巨像与深渊祀主分守两侧。这是新卡 Boss 的数值关。',
+        enemies: [
+          { unit: 'boss_shuanghai', hp: 640, atk: 32 },
+          { unit: 'boss_ronghe', hp: 1080, atk: 42 },
+          { unit: 'boss_shenyuan', hp: 680, atk: 33 },
+        ],
+        dialogues: [
+          { side: 'enemy', speaker: '熔核龙王', title: '火山灾厄 · BOSS', text: '“冰与潮水都站在我身边。五张卡，够不够把这座神座点亮？”' },
+          { side: 'player', speaker: '星光司祭（你）', title: '流光传承者', text: '“上阵不会再减少。全体出击，把熔核按回火山里。”' },
+        ],
+        reward: { gems: 460, starlight: 280 },
         firstBonus: { tickets: 6 },
       },
     ],

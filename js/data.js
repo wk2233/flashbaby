@@ -44,6 +44,16 @@ const SERIES = {
     desc:'群星之上的神明与圣盾',
     reward:{ gems:650, tickets:3, starlight:220 },
   },
+  abyss: {
+    id:'abyss', name:'深渊巨影', en:'ABYSS LORDS', color:'#ff6b4a',
+    desc:'镇守关底的五尊灾厄',
+    reward:{ gems:720, tickets:3, starlight:260 },
+  },
+  style: {
+    id:'style', name:'万象风华', en:'MANY STYLES', color:'#f9a8d4',
+    desc:'五种截然不同的闪耀',
+    reward:{ gems:520, tickets:2, starlight:170 },
+  },
 };
 
 const _svgArt = (typeof CARD_ART_SVG !== 'undefined') ? CARD_ART_SVG : {};
@@ -222,6 +232,183 @@ const CARDS = [
     quote:'“星环旋转之处，一切灾厄皆成尘埃。”',
     intro:'沉睡于七重天穹之下的星核守护巨兽，周身环绕的星环能挡下陨石冲击。',
   },
+
+  /* ---------- 新生成闪卡：宠物 / 妖怪 / Boss / 男性 / 风格美女 ---------- */
+  {
+    id:'pet_xingrong', name:'星绒', title:'星云灵猫', series:'companion', type:'pet', role:'heal', rarity:'R', charm:185,
+    img:'assets/cards/generated/pet_xingrong.jpg',
+    trait:'星绒抚慰 · 轻击敌人并为全队回复生命',
+    quote:'“额心的星，会替你记住温柔。”',
+    intro:'栖在星云窗台的银白长毛猫，高兴时毛尖会洒出细碎的星屑。',
+  },
+  {
+    id:'pet_yanwan', name:'焰丸', title:'灯会火狐', series:'companion', type:'pet', role:'atk', rarity:'R', charm:190,
+    img:'assets/cards/generated/pet_yanwan.jpg',
+    trait:'焰尾扑击 · 灵巧的单体火焰突袭',
+    quote:'“尾巴尖着火了？那是在打招呼！”',
+    intro:'灯会夜里最亮的一小团赤狐，铃铛一响，火星就跟着跳。',
+  },
+  {
+    id:'pet_shuangli', name:'霜梨', title:'雪夜枭宠', series:'companion', type:'pet', role:'def', rarity:'R', charm:175,
+    img:'assets/cards/generated/pet_shuangli.jpg',
+    trait:'霜羽结界 · 展开冰羽护盾抵挡伤害',
+    quote:'“围巾借你，风就吹不到了。”',
+    intro:'蹲在结霜窗台的圆滚雪鸮，蓝围巾底下藏着一整晚的安静。',
+  },
+  {
+    id:'pet_qinglin', name:'青鳞', title:'茶杯小龙', series:'companion', type:'pet', role:'heal', rarity:'SR', charm:400,
+    img:'assets/cards/generated/pet_qinglin.jpg',
+    trait:'青鳞吐息 · 群体滋润并稳定回复',
+    quote:'“莲池刚好够我游一圈。”',
+    intro:'蜷在瓷茶杯里的翡翠小龙，吐出的雾气会开成一朵莲。',
+  },
+  {
+    id:'pet_yinglu', name:'萤鹿', title:'暮野幼鹿', series:'companion', type:'pet', role:'atk', rarity:'R', charm:180,
+    img:'assets/cards/generated/pet_yinglu.jpg',
+    trait:'萤角冲撞 · 稳定的前排单体输出',
+    quote:'“跟着角上的光走，就不会迷路。”',
+    intro:'黄昏草甸上的幼鹿，鹿角挂着不会熄的萤火。',
+  },
+  {
+    id:'yokai_jiuwei', name:'九尾灯狐', title:'神社狐兽', series:'companion', type:'monster', role:'atk', rarity:'SR', charm:420,
+    img:'assets/cards/generated/yokai_jiuwei.jpg',
+    trait:'九尾灯火 · 灯焰波及敌方全体',
+    quote:'“九盏灯都亮了，你还要往前走吗？”',
+    intro:'夜神社前的白狐，九条尾巴各自悬着一盏不肯灭的灯。',
+  },
+  {
+    id:'yokai_kappa', name:'河童', title:'荷塘水妖', series:'companion', type:'monster', role:'def', rarity:'R', charm:170,
+    img:'assets/cards/generated/yokai_kappa.jpg',
+    trait:'河童水皿 · 水膜护盾吸收冲击',
+    quote:'“头顶这盘水，可不能洒。”',
+    intro:'月下荷塘的绿皮河童，笑起来一口尖牙，脾气却不算坏。',
+  },
+  {
+    id:'yokai_boruo', name:'般若', title:'怒面鬼罗', series:'companion', type:'monster', role:'atk', rarity:'SR', charm:430,
+    img:'assets/cards/generated/yokai_boruo.jpg',
+    trait:'般若怒斩 · 高倍率单体鬼斩',
+    quote:'“花瓣落下之前，怨就已经到了。”',
+    intro:'雷雨与白花之间的鬼面，双角撕开夜色，赤目锁死来者。',
+  },
+  {
+    id:'yokai_huashu', name:'花树妖', title:'樱苔树精', series:'companion', type:'monster', role:'heal', rarity:'SR', charm:405,
+    img:'assets/cards/generated/yokai_huashu.jpg',
+    trait:'花树回春 · 打击敌人并回复较多生命',
+    quote:'“根还在，春天就会回来。”',
+    intro:'鸟居下苏醒的古树，苔发里开满不肯谢的樱。',
+  },
+  {
+    id:'yokai_jiangshi', name:'僵尸', title:'月下官僵', series:'companion', type:'monster', role:'atk', rarity:'R', charm:188,
+    img:'assets/cards/generated/yokai_jiangshi.jpg',
+    trait:'符纸僵击 · 僵直的单体突进打击',
+    quote:'“……符还没掉，你先别跑。”',
+    intro:'青雾坟场里蹦出来的官袍僵尸，额上的符纸是它唯一的刹车。',
+  },
+  {
+    id:'boss_ronghe', name:'熔核龙王', title:'火山灾厄', series:'abyss', type:'monster', role:'atk', rarity:'SSR', charm:740,
+    img:'assets/cards/generated/boss_ronghe.jpg',
+    trait:'SSR 熔核攻坚 · 超高倍率单体熔火',
+    quote:'“整座火山，都是我的心跳。”',
+    intro:'黑曜鳞甲裂开岩浆的龙王，神殿在它脚下只是一粒余烬。',
+  },
+  {
+    id:'boss_shuanghai', name:'霜骸巨像', title:'冰原泰坦', series:'abyss', type:'monster', role:'def', rarity:'SSR', charm:730,
+    img:'assets/cards/generated/boss_shuanghai.jpg',
+    trait:'SSR 霜骸壁垒 · 超厚冰盾并震击敌人',
+    quote:'“独眼睁开的时候，暴风雪才算开始。”',
+    intro:'冰原废殿中央的骨与冰巨像，一颗蓝眼照亮整片暴风雪。',
+  },
+  {
+    id:'boss_xukong', name:'虚空观星者', title:'星环巨眼', series:'abyss', type:'monster', role:'atk', rarity:'SSR', charm:750,
+    img:'assets/cards/generated/boss_xukong.jpg',
+    trait:'SSR 虚空凝视 · 群体星环打击',
+    quote:'“被看见的人，会先失去方向。”',
+    intro:'神殿穹顶上的巨眼，金环与星翼一起缓慢转动。',
+  },
+  {
+    id:'boss_leiting', name:'雷霆机神', title:'黑金魔神', series:'abyss', type:'monster', role:'atk', rarity:'SSR', charm:735,
+    img:'assets/cards/generated/boss_leiting.jpg',
+    trait:'SSR 雷霆连斩 · 两段高额雷击',
+    quote:'“雨停之前，不会有第二个人站着。”',
+    intro:'风暴里走下来的黑金机甲，长枪一落，山脊就被劈开。',
+  },
+  {
+    id:'boss_shenyuan', name:'深渊祀主', title:'沉没主教', series:'abyss', type:'monster', role:'def', rarity:'SSR', charm:728,
+    img:'assets/cards/generated/boss_shenyuan.jpg',
+    trait:'SSR 深渊潮汐 · 群体震荡并展开厚盾',
+    quote:'“潮水会替我记住每一个名字。”',
+    intro:'沉没教堂的多目祀主，珊瑚冠与触手披风一起发光。',
+  },
+  {
+    id:'male_baize', name:'白泽', title:'竹林剑客', series:'daily', type:'boy', role:'atk', rarity:'SR', charm:410,
+    img:'assets/cards/generated/male_baize.jpg',
+    trait:'白泽剑气 · 清冽稳定的单体剑击',
+    quote:'“竹叶停的时候，剑已经收回去了。”',
+    intro:'月下竹林的墨发剑客，衣摆上的银纹比刀光更安静。',
+  },
+  {
+    id:'male_jinqi', name:'烬骑', title:'余烬骑士', series:'fantasy', type:'boy', role:'def', rarity:'SR', charm:425,
+    img:'assets/cards/generated/male_jinqi.jpg',
+    trait:'烬骑守阵 · 重击并铸就余烬护盾',
+    quote:'“甲还热着，就还能再挡一次。”',
+    intro:'黄昏战场上的赤发骑士，黑甲裂缝里流着不肯灭的火。',
+  },
+  {
+    id:'male_chaofeng', name:'潮风', title:'海边旅人', series:'daily', type:'boy', role:'heal', rarity:'R', charm:195,
+    img:'assets/cards/generated/male_chaofeng.jpg',
+    trait:'潮风治愈 · 轻击并回复全队',
+    quote:'“日落还没走完，伤就可以先歇一歇。”',
+    intro:'栈桥尽头笑得很大声的青年，衬衫上全是海风和盐。',
+  },
+  {
+    id:'male_xinghang', name:'星航', title:'银河舰长', series:'divine', type:'boy', role:'heal', rarity:'SSR', charm:710,
+    img:'assets/cards/generated/male_xinghang.jpg',
+    trait:'SSR 星航祷歌 · 群体星击并治愈全队',
+    quote:'“航线还在，大家就还能回家。”',
+    intro:'白金舰长披风后面是一整面银河，他很少提高音量。',
+  },
+  {
+    id:'male_yema', name:'夜码', title:'霓虹黑客', series:'fantasy', type:'boy', role:'atk', rarity:'SR', charm:415,
+    img:'assets/cards/generated/male_yema.jpg',
+    trait:'夜码脉冲 · 穿透护甲的单体数据斩',
+    quote:'“雨一停，这条街的后门就关了。”',
+    intro:'霓虹雨夜里的黑客，青发丝和光屏一起闪。',
+  },
+  {
+    id:'beauty_feitian', name:'飞天', title:'敦煌散花', series:'style', type:'girl', role:'heal', rarity:'SSR', charm:760,
+    img:'assets/cards/generated/beauty_feitian.jpg',
+    trait:'SSR 飞天散花 · 群体祝福并回复大量生命',
+    quote:'“飘带转一圈，花就落到你肩上。”',
+    intro:'石青与朱砂之间起舞的飞天，莲与光环跟着她一起转。',
+  },
+  {
+    id:'beauty_gothic', name:'哥特', title:'玫瑰夜夫人', series:'style', type:'girl', role:'atk', rarity:'SR', charm:440,
+    img:'assets/cards/generated/beauty_gothic.jpg',
+    trait:'玫瑰刺 · 高倍率单体夜袭',
+    quote:'“月光照到第三朵玫瑰时，你就已经输了。”',
+    intro:'教堂与红玫瑰之间的黑天鹅绒，红酒色的眼睛很少眨眼。',
+  },
+  {
+    id:'beauty_jishi', name:'机师', title:'橙焰驾驶员', series:'style', type:'girl', role:'atk', rarity:'SR', charm:418,
+    img:'assets/cards/generated/beauty_jishi.jpg',
+    trait:'机师连射 · 两段利落的驾驶舱火力',
+    quote:'“座舱盖合上之后，就只听我的。”',
+    intro:'橙色飞行服的机师，身后那台机甲比夜还高。',
+  },
+  {
+    id:'beauty_yulin', name:'雨林', title:'羽冠祭司', series:'style', type:'girl', role:'heal', rarity:'SR', charm:435,
+    img:'assets/cards/generated/beauty_yulin.jpg',
+    trait:'雨林祝祷 · 强力治疗并小幅群体打击',
+    quote:'“雨还在下，叶子就会把伤盖住。”',
+    intro:'热带暴雨里的祭司，羽冠和面纹都在发光。',
+  },
+  {
+    id:'beauty_shizhuang', name:'时装', title:'夜城主理', series:'style', type:'girl', role:'atk', rarity:'R', charm:210,
+    img:'assets/cards/generated/beauty_shizhuang.jpg',
+    trait:'时装裁击 · 干脆的单体切割',
+    quote:'“这一刀，只留在布料上看不见的地方。”',
+    intro:'玻璃幕墙前的短发主理人，白礼服比夜色更干净。',
+  },
 ];
 
 const CARD_MAP = {};
@@ -270,7 +457,7 @@ const POOLS = {
   standard: {
     id:'standard', name:'星辉常驻', en:'STANDARD POOL', up:null,
     accent:'#ff9ecb', glow:'rgba(255,95,162,.5)',
-    desc:'包含少女、男角色、宠物、怪物全 24 张卡牌。以 R 卡为主，十连保底 SR，50 抽必出 SSR。',
+    desc:'包含少女、男角色、宠物、妖怪与 Boss 全部卡牌。飞入时先显示普通卡背，十连保底 SR，50 抽必出 SSR。',
   },
   limited: {
     id:'limited', name:'月华限定', en:'LIMITED POOL', up:'ssr_jiguang',
@@ -308,7 +495,7 @@ const DAILY_CHEST = { gems:100, tickets:1 };
 const ACHIEVEMENTS = [
   { id:'collect4',  name:'初露锋芒',   desc:'收集 4 张不同闪光卡牌',       metric:'owned',    target:4,    reward:{ gems:120 } },
   { id:'collect12', name:'星辉收藏家', desc:'收集 12 张不同闪光卡牌',      metric:'owned',    target:12,   reward:{ gems:260, tickets:2 } },
-  { id:'collect24', name:'万华全图鉴', desc:'集齐全部 24 张闪光卡牌',      metric:'owned',    target:24,   reward:{ gems:800, tickets:5 } },
+  { id:'collect24', name:'万华全图鉴', desc:'集齐全部闪光卡牌',          metric:'owned',    target:49,   reward:{ gems:800, tickets:5 } },
   { id:'firstSSR',  name:'彩金降临',   desc:'获得任意 1 张 SSR 彩金流光卡', metric:'ssr',     target:1,    reward:{ gems:300 } },
   { id:'star5',     name:'极致闪耀',   desc:'任意卡牌升至 5 星',           metric:'maxstar',  target:5,    reward:{ gems:260, starlight:100 } },
   { id:'power6000', name:'闪耀大师',   desc:'闪耀值达到 6000',             metric:'power',    target:6000, reward:{ gems:300, tickets:2 } },
@@ -352,7 +539,7 @@ const FREE_WELFARE = {
 
 const NOTICES = [
   '新卡池「月华限定」开启，SSR 极光 概率 UP 中，50 抽必得 SSR',
-  '少女 / 男角色 / 宠物 / 怪物共 24 张卡上线！SSR 分治疗、攻击、防御方向',
+  '新闪卡已入库：宠物、妖怪、Boss、男性与五种风格美女，可在卡池与第 Ⅳ 章实战',
   '重复卡牌可作为任意主卡升星材料，同卡 SR/SSR 更可进行觉醒突破',
-  '故事模式新增路径关卡地图，支持 1v1 → 2v1 → 2v2 → 3v3 渐进对决',
+  '对决上阵数量只增不减：1 → 2 → 3 → 4 → 5，开打前可以调整阵容',
 ];
