@@ -13,7 +13,6 @@ const Battle = (() => {
   let S = null;                // live battle session
   let timers = [];
   let lastResult = null;
-  let finaleToken = 0;
   let speedMul = 1;            // 1 or 2
   let lineupFilter = { rarity: 'ALL', role: 'ALL' };
 
@@ -28,6 +27,41 @@ const Battle = (() => {
   }
 
   function B() { return state.battle; }
+  function stageStars(id) {
+    const b = B();
+    return (b.stars && b.stars[id]) || (b.cleared[id] ? 1 : 0);
+  }
+  function campaignSummary() {
+    const b = typeof state !== 'undefined' && state && state.battle;
+    const cleared = b ? STAGES.filter((st) => b.cleared && b.cleared[st.id]).length : 0;
+    const stars = b ? STAGES.reduce((sum, st) => sum + stageStars(st.id), 0) : 0;
+    const next = STAGES.find((st) => !b || !b.cleared || !b.cleared[st.id]);
+    return { cleared, total: STAGES.length, stars, maxStars: STAGES.length * 3,
+      nextName: next ? next.name : '', completed: !next };
+  }
+  function selectCampaignNext() {
+    const next = STAGES.find((stage) => !B().cleared[stage.id]) || STAGES[STAGES.length - 1];
+    activeChapterId = next.chapterId;
+    selectedStageId = next.id;
+  }
+  function chapterComplete(ch) {
+    return ch.stages.every((st) => B().cleared[st.id]);
+  }
+  function repeatReward(st) {
+    return { gems: Math.max(5, Math.floor(st.reward.gems * 0.1)),
+      starlight: Math.max(5, Math.floor(st.reward.starlight * 0.25)) };
+  }
+  function claimChapter(id) {
+    const ch = CHAPTERS.find((item) => item.id === id);
+    const b = B();
+    if (!ch || !chapterComplete(ch) || b.claimed[id]) return;
+    b.claimed[id] = true;
+    const parts = grantReward(CHAPTER_SUPPLIES[id]);
+    save();
+    refreshAll();
+    toast(parts.join(' · '), 'good', 'gift');
+    render();
+  }
   function elOf(cardId) { return CARD_ELEMENT[cardId] || 'light'; }
   function skillOf(id) { return CARD_SKILLS[id] || { name: '星辉冲击', type: 'strike', mul: 1 }; }
   function chapterById(id) { return CHAPTERS.find((c) => c.id === id) || CHAPTERS[0]; }
@@ -125,8 +159,21 @@ const Battle = (() => {
     return Math.max(6, Math.round(baseVal * lvBonus * starBonus * awakeBonus));
   }
 
-  function calcEnemyDamage(enemyUnit) {
-    return Math.max(4, Math.round(enemyUnit.atk * (0.92 + Math.random() * 0.16)));
+  function enemyMove(enemy, session) {
+    const tactic = session.stage.tactic;
+    if (!tactic || enemy.configId !== tactic.unit) return { name: enemy.unit.skillName, attack: enemy.atk };
+    const start = tactic && (tactic.start || tactic.every);
+    const onCycle = tactic.every && session.turn >= start && (session.turn - start) % tactic.every === 0;
+    const lowHealth = tactic.under && enemy.hp / enemy.maxHp <= tactic.under;
+    const active = onCycle || lowHealth;
+    return active ? { ...tactic, attack: Math.round(enemy.atk * (tactic.multiplier || 1)) } :
+      { name: enemy.unit.skillName, attack: enemy.atk };
+  }
+
+  function attackTarget(session) {
+    const alive = session.enemies.filter((enemy) => enemy.alive);
+    return alive.find((enemy) => enemy.uid === session.focusUid) ||
+      alive.find((enemy) => enemy.unit.isBoss) || alive[0];
   }
 
   /* =========================================================
@@ -188,6 +235,7 @@ const Battle = (() => {
       return {
         uid: 'e_' + idx,
         slot: idx,
+        configId: e.unit,
         unit,
         hp: e.hp,
         maxHp: e.hp,
@@ -214,6 +262,7 @@ const Battle = (() => {
       pendingSkillId: null,
       pendingUltimate: false,
       ultimateUsed: false,
+      focusUid: null,
       player: {
         hp: maxHp,
         maxHp,
@@ -304,6 +353,7 @@ const Battle = (() => {
 
   function runTurn(session) {
     if (!S || S !== session || S.aborted || S.over) return;
+    S.enemyActing = null;
     S.buffPct = 0;
     S.statusText = '第 ' + S.turn + ' 回合 · 己方卡片依次出击';
     refreshFightUI();
@@ -334,7 +384,7 @@ const Battle = (() => {
     }
 
     const ally = S.player.team[idx];
-    const target = aliveEnemies.find((e) => e.unit.isBoss) || aliveEnemies[0];
+    const target = attackTarget(S);
     const { dmg, eff, sk } = calcAllyDamage(ally, target, S.buffPct);
 
     S.statusText = ally.card.name + ' 释放「' + sk.name + '」';
@@ -572,31 +622,38 @@ const Battle = (() => {
     if (S.ultPlaying) { T(() => runEnemyStep(session, idx), 180); return; }
     const aliveEnemies = S.enemies.filter((e) => e.alive);
     if (!aliveEnemies.length) { endBattle('win'); return; }
-    if (idx >= aliveEnemies.length) {
+    const nextIndex = S.enemies.findIndex((enemy, index) => index >= idx && enemy.alive);
+    if (nextIndex === -1) {
       S.turn++;
       T(() => runTurn(session), 300);
       return;
     }
-
-    const en = aliveEnemies[idx];
-    const dmg = calcEnemyDamage(en);
-    S.statusText = en.unit.name + ' 施放「' + en.unit.skillName + '」';
+    const en = S.enemies[nextIndex];
+    S.enemyActing = en;
+    const move = enemyMove(en, S);
+    S.activeEnemyMove = move;
+    const dmg = Math.max(4, Math.round(move.attack * (0.92 + Math.random() * 0.16)));
+    S.statusText = en.unit.name + ' 施放「' + move.name + '」';
     refreshFightUI();
 
     animateUnitStrike(session, {
       side: 'enemy',
       uid: en.uid,
       unit: en.unit,
-      skillName: en.unit.skillName,
+      skillName: move.name,
       onImpact: (centerPos) => {
-        if (!S || S !== session || S.aborted || S.over) return;
-        let remain = dmg;
-        let absorbed = 0;
-        if (S.player.shield > 0) {
-          absorbed = Math.min(S.player.shield, remain);
-          S.player.shield -= absorbed;
-          remain -= absorbed;
+        if (!S || S !== session || S.aborted || S.over || !en.alive) return;
+        if (move.heal) {
+          const recipient = S.enemies.filter((enemy) => enemy.alive)
+            .sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+          const healed = Math.min(recipient.maxHp - recipient.hp, Math.round(recipient.maxHp * move.heal));
+          recipient.hp += healed;
+          if (healed) spawnBoardFloat(recipient.unit.name + ' +' + healed, 'good', centerPos.x, centerPos.y - 28);
         }
+        const blockedDamage = dmg - Math.round(dmg * (move.pierce || 0));
+        const absorbed = Math.min(S.player.shield, blockedDamage);
+        const remain = dmg - absorbed;
+        S.player.shield -= absorbed;
         S.player.hp = Math.max(0, S.player.hp - remain);
         SFX.strike();
         if (remain > 0 || absorbed > 0) weightTaken(remain + absorbed);
@@ -612,7 +669,7 @@ const Battle = (() => {
       onDone: () => {
         if (!S || S !== session || S.aborted || S.over) return;
         if (S.player.hp <= 0) { endBattle('lose'); return; }
-        T(() => runEnemyStep(session, idx + 1), 120);
+        T(() => runEnemyStep(session, nextIndex + 1), 120);
       },
     });
   }
@@ -727,9 +784,15 @@ const Battle = (() => {
     let reward = null, extra = null, firstWin = false;
     if (outcome === 'win') {
       firstWin = !b.cleared[stage.id];
+      const petReady = Gallery.onBattleWin(S.player.team);
+      bumpTask('battleWin', 1);
+      const { hpRatio, turns } = stage.rating || BATTLE.rating;
+      const earnedStars = 1 + Number(S.player.hp >= S.player.maxHp * hpRatio) + Number(S.turn <= turns);
+      if (!b.stars) b.stars = {};
+      b.stars[stage.id] = Math.max(stageStars(stage.id), earnedStars);
       b.cleared[stage.id] = true;
       b.wins = (b.wins || 0) + 1;
-      reward = Object.assign({}, stage.reward);
+      reward = firstWin ? Object.assign({}, stage.reward) : repeatReward(stage);
       grantReward(reward);
       if (firstWin && stage.firstBonus) {
         extra = Object.assign({}, stage.firstBonus);
@@ -741,7 +804,7 @@ const Battle = (() => {
         activeChapterId = nextSt.chapterId;
         selectedStageId = nextSt.id;
       }
-      lastResult = { outcome: 'win', reward, extra, firstWin, stage, turn: S.turn, team: snapshotTeam() };
+      lastResult = { outcome: 'win', reward, extra, firstWin, petReady, earnedStars, stage, turn: S.turn, team: snapshotTeam() };
     } else {
       b.losses = (b.losses || 0) + 1;
       lastResult = { outcome: 'lose', stage, turn: S.turn, team: snapshotTeam() };
@@ -751,7 +814,10 @@ const Battle = (() => {
     save();
     if (typeof refreshAll === 'function') refreshAll();
     if (typeof SFX.setBgmMode === 'function') SFX.setBgmMode('lobby');
-    T(() => openFinale('confetti'), 280);
+    T(() => {
+      if (outcome === 'win') SFX.victory(); else SFX.defeat();
+      openFinale('mvp');
+    }, 280);
   }
 
   /* =========================================================
@@ -939,11 +1005,21 @@ const Battle = (() => {
     if (sub) sub.textContent = S.stage.num + ' · ' + S.stage.format + ' · TURN ' + S.turn;
     const statusPill = stageEl.querySelector('.bt-status-pill');
     if (statusPill) statusPill.textContent = S.statusText;
+    const intent = stageEl.querySelector('.bt-enemy-intent');
+    if (intent) {
+      const next = (S.enemyActing?.alive && S.enemyActing) || S.enemies.find((en) => en.alive);
+      const move = next && (next === S.enemyActing ? S.activeEnemyMove : enemyMove(next, S));
+      intent.textContent = move ? '敌方行动 · ' + next.unit.name + ' / ' + move.name + ' · 攻击约 ' + move.attack : '敌方已倒下';
+    }
 
+    const focus = attackTarget(S);
     S.enemies.forEach((en) => {
       const node = stageEl.querySelector('.bt-enemy-card[data-enemy="' + en.uid + '"]');
       if (!node) return;
       node.classList.toggle('is-dead', !en.alive);
+      node.classList.toggle('is-target', focus === en);
+      node.disabled = !en.alive || !!S.over;
+      node.setAttribute('aria-pressed', String(focus === en));
       const fill = node.querySelector('.be-hp-fill');
       const txt = node.querySelector('.be-hp-txt');
       const pct = Math.max(0, Math.min(100, (en.hp / en.maxHp) * 100));
@@ -1074,7 +1150,7 @@ const Battle = (() => {
           (!unlocked ? '<span class="btnode-lock"><svg><use href="#i-lock"/></svg></span>' : '') +
         '</span>' +
         '<span class="btnode-name">' + st.name + '</span>' +
-        '<span class="btnode-fmt">' + st.format + '</span>' +
+        '<span class="btnode-fmt">' + (cleared ? '★'.repeat(stageStars(st.id)) : st.format) + '</span>' +
       '</button>';
     }).join('');
 
@@ -1096,13 +1172,25 @@ const Battle = (() => {
         (u.isBoss ? '<i>BOSS</i>' : '') +
       '</span>';
     }).join('');
+    const threatHtml = selStage.enemies.map((e) => {
+      const unit = ENEMY_UNITS[e.unit];
+      return '<span>' + unit.name + ' · ' + ELEMENTS[unit.el].name + ' · ' + unit.skillName + '（攻击约 ' + e.atk + '）</span>';
+    }).join('');
+    const mapReward = selCleared ? repeatReward(selStage) : selStage.reward;
+    const rating = selStage.rating || BATTLE.rating;
+    const chapterReward = chapterComplete(ch)
+      ? '<div class="bt-ch-supply">' + (b.claimed[ch.id]
+        ? '<span>本章补给已领取</span>'
+        : '<span>章节通关补给 · 星辉 ' + CHAPTER_SUPPLIES[ch.id].starlight + ' · 星券 ' + CHAPTER_SUPPLIES[ch.id].tickets + '</span>' +
+          '<button class="bt-btn" data-action="battle-claim-chapter" data-chapter="' + ch.id + '">领取补给</button>') + '</div>'
+      : '';
 
     root.innerHTML =
       '<div class="bt-map-page">' +
         '<div class="bt-map-head">' +
           '<div class="bmh-title">' +
             '<h2><svg><use href="#i-swords"/></svg><span class="b-gold">星光对决</span></h2>' +
-            '<span class="bmh-total">全圣域 ' + clearedTotal + '/' + STAGES.length + ' 关</span>' +
+            '<span class="bmh-total">全圣域 ' + clearedTotal + '/' + STAGES.length + ' 关 · ★ ' + campaignSummary().stars + '/' + (STAGES.length * 3) + '</span>' +
           '</div>' +
           '<div class="bt-ch-tabs">' + chTabsHtml + '</div>' +
         '</div>' +
@@ -1117,6 +1205,7 @@ const Battle = (() => {
             nodesHtml +
           '</div>' +
         '</div>' +
+        chapterReward +
 
         '<div class="bt-stage-brief glass">' +
           '<div class="bsb-top">' +
@@ -1126,8 +1215,10 @@ const Battle = (() => {
               '<span class="bsb-fmt-tag">' + selStage.format + '</span>' +
               (selStage.isBossStage ? '<span class="bsb-boss-tag">BOSS战</span>' : '') +
             '</div>' +
-            '<div class="bsb-reward">奖励 ◆' + selStage.reward.gems + ' · ✦' + selStage.reward.starlight + ((!selCleared && selStage.firstBonus) ? ' · 首通星券+' + selStage.firstBonus.tickets : '') + '</div>' +
+            '<div class="bsb-reward">' + (selCleared ? '复刷奖励' : '首通奖励') + ' ◆' + mapReward.gems + ' · ✦' + mapReward.starlight + ((!selCleared && selStage.firstBonus) ? ' · 星券+' + selStage.firstBonus.tickets : '') + '</div>' +
           '</div>' +
+          '<div class="bt-threat"><b>敌方行动预览</b>' + threatHtml + (selStage.tactic ? '<strong>' + selStage.tactic.hint + '</strong>' : '') + '</div>' +
+          '<div class="bt-star-guide">胜利 ★ · 生命 ≥' + Math.round(rating.hpRatio * 100) + '% ★ · ' + rating.turns + ' 回合内胜利 ★</div>' +
           '<div class="bsb-matchup">' +
             '<div class="bsb-side"><span>我方出战(' + selCap + ')</span><div class="bsb-minis">' + allyMiniHtml + '</div></div>' +
             '<span class="bsb-vs">VS</span>' +
@@ -1365,21 +1456,23 @@ const Battle = (() => {
     const p = S.player;
     const st = S.stage;
 
+    const focus = attackTarget(S);
     const enemiesHtml = S.enemies.map((en) => {
       const u = en.unit;
       const pct = Math.max(0, Math.min(100, (en.hp / en.maxHp) * 100));
-      return '<div class="bt-enemy-card' + (u.isBoss ? ' is-boss' : ' is-minion') + (!en.alive ? ' is-dead' : '') + '" data-enemy="' + en.uid + '">' +
-        '<div class="be-tag">' + (u.isBoss ? 'BOSS' : '敌方') + '</div>' +
-        '<div class="be-frame">' +
-          '<img src="' + u.img + '" alt="' + u.name + '">' +
+      return '<button type="button" class="bt-enemy-card' + (u.isBoss ? ' is-boss' : ' is-minion') + (!en.alive ? ' is-dead' : '') + (focus === en ? ' is-target' : '') +
+        '" data-action="battle-target" data-enemy="' + en.uid + '" aria-label="集火' + u.name + '" aria-pressed="' + (focus === en) + '"' + (!en.alive || S.over ? ' disabled' : '') + '>' +
+        '<span class="be-tag">' + (u.isBoss ? 'BOSS' : '敌方') + '</span>' +
+        '<span class="be-frame">' +
+          '<img src="' + u.img + '" alt="">' +
           '<span class="be-el" data-el="' + u.el + '">' + ELEMENTS[u.el].glyph + '</span>' +
-          '<div class="be-name">' + u.name + '</div>' +
-        '</div>' +
-        '<div class="be-hp">' +
-          '<div class="be-hp-bar"><div class="be-hp-fill" style="width:' + pct + '%"></div></div>' +
-          '<div class="be-hp-txt">' + en.hp + '/' + en.maxHp + '</div>' +
-        '</div>' +
-      '</div>';
+          '<span class="be-name">' + u.name + '</span>' +
+        '</span>' +
+        '<span class="be-hp">' +
+          '<span class="be-hp-bar"><span class="be-hp-fill" style="width:' + pct + '%"></span></span>' +
+          '<span class="be-hp-txt">' + en.hp + '/' + en.maxHp + '</span>' +
+        '</span>' +
+      '</button>';
     }).join('');
 
     const skillsHtml = PLAYER_SKILLS.map((sk) => {
@@ -1417,6 +1510,7 @@ const Battle = (() => {
             '<div class="bt-chess-seal"></div>' +
             '<div class="bt-board-hint"' + (S.phase === 'ready' ? '' : ' style="display:none"') + '>左下配置阵容，底部圆钮开战</div>' +
             '<div class="bt-status-pill">' + S.statusText + '</div>' +
+            '<div class="bt-enemy-intent"></div>' +
           '</div>' +
 
           '<div class="bt-player-dock">' +
@@ -1497,16 +1591,8 @@ const Battle = (() => {
      ========================================================= */
   function openFinale(step) {
     if (!lastResult) return;
-    finaleToken += 1;
-    const token = finaleToken;
     lastResult.step = step;
     paintFinale();
-    if (step === 'confetti') {
-      T(() => {
-        if (token !== finaleToken || !lastResult || lastResult.step !== 'confetti') return;
-        openFinale('stats');
-      }, 2200);
-    }
   }
 
   function confettiHtml(win) {
@@ -1555,19 +1641,7 @@ const Battle = (() => {
     const team = r.team || [];
     const el = document.createElement('div');
     el.id = 'bt-result';
-    el.className = 'bt-result show step-' + (r.step || 'confetti');
-
-    if (r.step === 'confetti') {
-      el.innerHTML =
-        confettiHtml(win) +
-        '<button type="button" class="bt-finale-skip" data-action="battle-finale-next">' +
-          '<b>' + (win ? '胜利' : '结束') + '</b>' +
-          '<span>撒花</span>' +
-        '</button>';
-      document.body.appendChild(el);
-      if (win) SFX.victory(); else SFX.defeat();
-      return;
-    }
+    el.className = 'bt-result show step-' + r.step;
 
     if (r.step === 'stats') {
       const sumD = team.reduce((s, a) => s + a.dmg, 0);
@@ -1583,7 +1657,7 @@ const Battle = (() => {
             '<span>承伤 <b>' + sumT + '</b></span>' +
           '</div>' +
           '<div class="br-list">' + (statRowsHtml(team) || '<div class="bt-lineup-empty">没有出战卡牌</div>') + '</div>' +
-          '<button type="button" class="bt-btn br-next" data-action="battle-finale-next">查看 MVP</button>' +
+          '<button type="button" class="bt-btn br-next" data-action="battle-finale-next">返回结算</button>' +
         '</div>';
       document.body.appendChild(el);
       return;
@@ -1601,9 +1675,17 @@ const Battle = (() => {
     }
     const nextIdx = stageIndex(stage.id) + 1;
     const hasNext = win && nextIdx < STAGES.length && isStageUnlocked(STAGES[nextIdx].id);
-    el.innerHTML =
+    const nextAction = r.petReady
+      ? '<button class="bt-btn" data-action="battle-gallery-reward">领取青鳞</button>'
+      : hasNext
+        ? '<button class="bt-btn" data-action="battle-next-stage" data-stage="' + STAGES[nextIdx].id + '">下一关</button>'
+        : '<button class="bt-btn' + (win ? ' ghost' : '') + '" data-action="battle-retry">再战一场</button>';
+    const burst = win && !r.showedBurst ? confettiHtml(true) : '';
+    r.showedBurst = true;
+    el.innerHTML = burst +
       '<div class="bt-result-card glass' + (win ? '' : ' lose') + '">' +
         '<div class="bt-result-burst"></div>' +
+        '<div class="bt-result-badge">' + (win ? '对决胜利' : '本场败北') + '</div>' +
         (mvp
           ? '<div class="mvp-wrap">' +
               '<img src="' + mvp.img + '" alt="' + mvp.name + '">' +
@@ -1613,13 +1695,15 @@ const Battle = (() => {
             '<div class="bt-result-sub">贡献最高 · 伤害 ' + mvp.dmg + ' · 治疗 ' + mvp.heal + ' · 承伤 ' + mvp.taken + '</div>'
           : '<div class="bt-result-title">' + (win ? '净化胜利' : '圣光黯淡') + '</div>') +
         '<div class="bt-result-sub">' + (win ? '通关' : '止步') + '「' + stage.num + ' · ' + stage.name + '」· ' + r.turn + ' 回合</div>' +
+        (win ? '<div class="bt-result-stars">' + '★'.repeat(r.earnedStars) + '☆'.repeat(3 - r.earnedStars) + '</div>' : '') +
+        (win && !hasNext ? '<div class="bt-result-sub">圣域已净化，所有章节通关。返回地图领取补给并挑战三星评价。</div>' : '') +
         rewardsHtml +
         '<div class="bt-result-actions">' +
-          '<button class="bt-btn ghost" data-action="battle-back-map">返回地图</button>' +
-          (hasNext
-            ? '<button class="bt-btn" data-action="battle-next-stage" data-stage="' + STAGES[nextIdx].id + '">下一关</button>'
-            : '<button class="bt-btn" data-action="battle-retry">再战一场</button>') +
+          '<button class="bt-btn' + (win && !hasNext && !r.petReady ? '' : ' ghost') + '" data-action="battle-back-map">' + (win && !hasNext ? '查看章节补给' : '返回地图') + '</button>' +
+          (!win ? '<button class="bt-btn ghost" data-action="battle-grow">培养卡牌</button>' : '') +
+          nextAction +
         '</div>' +
+        '<button type="button" class="link-btn bt-result-stats" data-action="battle-finale-next">战斗数据</button>' +
       '</div>';
     document.body.appendChild(el);
   }
@@ -1629,6 +1713,18 @@ const Battle = (() => {
      ========================================================= */
   function onAction(action, el) {
     switch (action) {
+      case 'battle-gallery-reward':
+        go('home');
+        Gallery.handle('gallery-open-pet', el);
+        break;
+      case 'battle-claim-chapter':
+        claimChapter(el.dataset.chapter);
+        break;
+      case 'battle-grow':
+        abort();
+        screen = 'map';
+        go('book');
+        break;
       case 'battle-chapter':
         selectChapter(el.dataset.chapter);
         break;
@@ -1659,8 +1755,7 @@ const Battle = (() => {
       case 'battle-finale-next':
         if (!lastResult) break;
         SFX.click();
-        if (lastResult.step === 'confetti') openFinale('stats');
-        else if (lastResult.step === 'stats') openFinale('mvp');
+        openFinale(lastResult.step === 'stats' ? 'mvp' : 'stats');
         break;
       case 'battle-open-lineup':
         if (!S || S.phase !== 'ready') break;
@@ -1705,6 +1800,13 @@ const Battle = (() => {
       case 'battle-skill':
         queuePlayerSkill(el.dataset.skill);
         break;
+      case 'battle-target':
+        if (S && !S.over && S.enemies.some((enemy) => enemy.uid === el.dataset.enemy && enemy.alive)) {
+          S.focusUid = el.dataset.enemy;
+          SFX.click();
+          refreshFightUI();
+        }
+        break;
       case 'battle-retry': {
         const sid = S ? S.stageId : selectedStageId;
         abort();
@@ -1727,15 +1829,24 @@ const Battle = (() => {
 
   function init() {
     if (typeof state !== 'undefined' && state && state.battle) {
-      selectedStageId = defaultSelectedStageForChapter(chapterById(activeChapterId));
+      const b = state.battle;
+      b.stars = b.stars || {};
+      b.cleared = b.cleared || {};
+      b.claimed = b.claimed || {};
+      b.history = b.history || [];
+      STAGES.forEach((st) => {
+        if (b.cleared[st.id] && !b.stars[st.id]) b.stars[st.id] = 1;
+      });
+      selectCampaignNext();
     }
   }
 
   function hasPendingReward() {
-    return STAGES.some((s) => isStageUnlocked(s.id) && !B().cleared[s.id]);
+    return CHAPTERS.some((ch) => chapterComplete(ch) && !B().claimed[ch.id]) ||
+      STAGES.some((s) => isStageUnlocked(s.id) && !B().cleared[s.id]);
   }
 
-  return { init, render, onAction, hasPendingReward, abort, _get: () => S, _screen: () => screen };
+  return { init, render, onAction, hasPendingReward, campaignSummary, selectCampaignNext, abort, _get: () => S, _screen: () => screen };
 })();
 
 if (document.readyState === 'loading') {

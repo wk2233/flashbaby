@@ -246,6 +246,16 @@ const SFX = (() => {
       noise({ dur: 0.10, vol: 0.18, freq: 2900, q: 0.6 });
       tone({ freq: 540, to: 660, type: 'sine', dur: 0.11, vol: 0.16 });
     },
+    collectionReveal(type) {
+      if (type === 'pet') {
+        [523.25, 698.46, 587.33].forEach((freq, i) =>
+          tone({ freq, to: freq * 1.09, type: 'sine', dur: 0.24, delay: i * 0.085, vol: 0.24 }));
+        return;
+      }
+      [293.66, 440, 523.25, 659.25, 880].forEach((freq, i) =>
+        tone({ freq, type: 'triangle', dur: 0.46, delay: i * 0.068, vol: 0.16 }));
+      noise({ dur: 0.36, delay: 0.1, vol: 0.1, freq: 4100, q: 1.1 });
+    },
     srBurst() {
       noise({ dur: 0.28, vol: 0.26, freq: 4200, q: 0.45 });
       [523.25, 659.25, 783.99, 1046.5].forEach((f, i) =>

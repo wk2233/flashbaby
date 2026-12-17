@@ -1,0 +1,211 @@
+/* Gacha photographs and result gallery. Positions remain fixed through landing and reveal. */
+.gacha-stage .res-box { max-width:min(1420px, 96vw); gap:12px; }
+.gacha-stage .res-ten {
+  display:grid;
+  grid-template-columns:repeat(10,minmax(0,1fr));
+  align-items:center;
+  gap:clamp(5px, .8vw, 13px);
+}
+.gacha-stage .res-ten .res-cell {
+  width:100%;
+  min-width:0;
+}
+.gacha-stage .res-ten .card { width:100%; --rad:4px; }
+.gacha-stage .card .card-art img.is-loaded { transition:none; }
+@media (min-width:851px) {
+  .gacha-stage .res-ten .card { aspect-ratio:1 / 2; }
+}
+.gacha-stage .res-single-cell .card { --rad:5px; }
+.gacha-stage .res-ten .res-cell .card,
+.gacha-stage .res-single-cell .card {
+  transform:rotate(-2deg);
+  transform-origin:center;
+}
+.gacha-stage .res-ten .res-cell:nth-child(3n+2) .card { transform:rotate(2deg); }
+.gacha-stage .res-ten .res-cell:nth-child(3n) .card { transform:rotate(-1deg); }
+.gacha-stage .card .card-3d {
+  box-shadow:0 7px 16px rgba(30,51,85,.26), 0 1px 3px rgba(30,51,85,.22);
+}
+.gacha-stage .card .card-front,
+.gacha-stage .card .card-back {
+  background:#f6f8fc;
+  box-shadow:inset 0 0 0 1px #a5c5ec, inset 0 0 0 3px #f8fbff;
+}
+.gacha-stage .card .card-art {
+  inset:5% 5% 15%;
+  overflow:hidden;
+  background:#dae6f4;
+}
+.gacha-stage .card .card-art img { object-position:50% 30%; }
+.gacha-stage .card .card-rim,
+.gacha-stage .card .fx-prism,
+.gacha-stage .card .fx-holo,
+.gacha-stage .card .fx-glare,
+.gacha-stage .card .fx-vignette { display:none; }
+.gacha-stage .card .card-info {
+  top:auto; left:5%; right:5%; bottom:0;
+  height:15%;
+  padding:0 3%;
+  background:none;
+  color:#243b59;
+}
+.gacha-stage .card .card-name { color:#243b59; text-shadow:none; }
+.gacha-stage .card .card-title,
+.gacha-stage .card .card-stars,
+.gacha-stage .card .card-top-right,
+.gacha-stage .card .card-role-chip { display:none; }
+.gacha-stage .card .card-top-badges { top:7%; left:8%; }
+.gacha-stage .card .card-badge { box-shadow:0 1px 4px #23395555; }
+.gacha-stage .card .card-back-art { inset:5% 5% 15%; }
+.gacha-stage .card .card-back {
+  background:linear-gradient(155deg,#eaf5ff,#adc9ee 48%,#739ccd);
+}
+.gacha-stage .card .card-back::after {
+  box-shadow:inset 0 0 0 3px #f6f9ff, inset 0 0 0 4px #91b4df;
+}
+.gacha-stage[data-phase="result"] {
+  background:#f2f0eb;
+}
+.gacha-stage[data-phase="result"] .gs-bg {
+  background:radial-gradient(ellipse at 25% 15%, #fff 0%, transparent 58%),
+    linear-gradient(150deg,#f7f5ef,#e6ecf4 70%,#f7f6f2);
+}
+.gacha-stage[data-phase="result"] .gs-rays,
+.gacha-stage[data-phase="result"] .gs-ring { display:none; }
+.gacha-stage[data-phase="result"] .res-foot {
+  background:linear-gradient(to top,#e9edf3 65%,transparent);
+}
+.gacha-stage[data-phase="result"] .res-sum,
+.gacha-stage[data-phase="result"] .res-sum b,
+.gacha-stage[data-phase="result"] .res-tag { color:#355577; }
+.gacha-stage[data-phase="result"] .btn-res {
+  background:linear-gradient(120deg,#345f98,#608dc1);
+  color:white;
+  box-shadow:0 5px 14px #294d7840;
+}
+@media (max-width:850px) {
+  .gacha-stage .res-box { max-width:min(620px, 94vw); }
+  .gacha-stage .res-ten { grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px; }
+}
+@media (max-width:500px) {
+  .gacha-stage .res-box { max-width:min(100%, calc((100dvh - 160px) * 5 / 6)); }
+  .gacha-stage .res-ten { gap:5px; }
+  .gacha-stage .res-ten .card { --fs:8px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .gacha-stage .res-ten .res-cell .card,
+  .gacha-stage .res-single-cell .card { transform:none; }
+}
+
+/* Center captions in the white lower margin. Keep two rows within short screens. */
+.gacha-stage .card .card-info { justify-content:center; }
+.gacha-stage .card .card-name { justify-content:center; }
+@media (max-width:850px) {
+  .gacha-stage .res-box { max-width:min(620px, 94vw, calc((100dvh - 150px) * 5 / 3)); }
+}
+
+/* The sky fades into the same gallery used by the final result. */
+.gacha-stage.active {
+  background:#f2f0eb;
+  transition:none;
+}
+.gacha-stage.active .gs-bg {
+  background:radial-gradient(ellipse at 25% 15%, #fff 0%, transparent 58%),
+    linear-gradient(150deg,#f7f5ef,#e6ecf4 70%,#f7f6f2);
+}
+.gacha-stage .gs-rays,
+.gacha-stage .gs-ring { display:none; }
+.gacha-stage .gs-flash {
+  background:radial-gradient(ellipse at 50% 45%,#fff 0%,#e3f5ffdf 32%,#9ac9ff00 74%);
+}
+.gacha-stage .gs-hint { display:none; }
+.gs-gallery-title {
+  position:absolute;
+  z-index:7;
+  top:calc(17px + env(safe-area-inset-top, 0px));
+  left:max(22px, env(safe-area-inset-left, 0px));
+  display:none;
+  flex-direction:column;
+  gap:3px;
+  color:#385371;
+  pointer-events:none;
+}
+.gacha-stage.active .gs-gallery-title { display:flex; }
+.gs-gallery-title span {
+  font:600 10px/1.1 system-ui,sans-serif;
+  letter-spacing:.18em;
+}
+.gs-gallery-title b {
+  font-size:13px;
+  line-height:1.2;
+  letter-spacing:.16em;
+}
+.gs-gallery-title::after {
+  content:"";
+  position:absolute;
+  top:calc(100% + 7px);
+  left:0;
+  width:80px;
+  height:1px;
+  background:#7194b777;
+}
+@media (max-height:440px) {
+  .gs-gallery-title { top:8px; }
+  .gs-gallery-title::after { display:none; }
+}
+
+.gs-focus[hidden] { display:none !important; }
+.gs-focus {
+  --focus-width:min(250px, 52vw, calc((100dvh - 170px) * 2 / 3));
+  position:absolute;
+  inset:0;
+  z-index:14;
+  pointer-events:none;
+}
+.gs-focus::before {
+  content:"";
+  position:absolute;
+  inset:0;
+  opacity:0;
+  background:radial-gradient(ellipse at center,#f5fbffff 8%,#dcecffd9 42%,#a9bfdb70 100%);
+  transition:opacity .28s ease;
+}
+.gs-focus[data-rarity="SSR"]::before {
+  background:radial-gradient(ellipse at center,#fffef5ff 8%,#f2deadd9 43%,#c4b4d270 100%);
+}
+.gs-focus-photo {
+  position:absolute;
+  top:50%;
+  left:50%;
+  width:var(--focus-width);
+  aspect-ratio:2 / 3;
+  transform:translate(-50%,-50%) translate(var(--from-x,0px),var(--from-y,0px))
+    scale(var(--from-scale-x,1),var(--from-scale-y,1));
+}
+.gs-focus.is-ready .gs-focus-photo {
+  transition:transform .3s cubic-bezier(.22,.8,.28,1);
+}
+.gs-focus.is-visible .gs-focus-photo { transform:translate(-50%,-50%); }
+.gs-focus.is-visible::before,
+.gs-focus.is-visible .gs-focus-name { opacity:1; }
+.gacha-stage .gs-focus-photo .card {
+  width:100%;
+  --fs:16px !important;
+  --rad:5px;
+}
+.gs-focus-name {
+  position:absolute;
+  left:0;
+  right:0;
+  bottom:calc(50% + var(--focus-width) * .75 + 12px);
+  text-align:center;
+  font-size:clamp(14px, 2.3vw, 22px);
+  font-weight:700;
+  letter-spacing:.2em;
+  color:#385371;
+  opacity:0;
+  transition:opacity .22s ease;
+}
+@media (prefers-reduced-motion:reduce) {
+  .gs-focus { display:none !important; }
+}

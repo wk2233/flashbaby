@@ -1,7 +1,6 @@
 /* =========================================================
    闪光宝贝 · SHINING BABIES — data.js
-   All static game configuration (24 cards: Girl / Boy / Pet / Monster,
-   50-pull SSR pity, Star-up with duplicate fodder & SR/SSR Awakening).
+   卡牌、养成、卡池与任务配置
    ========================================================= */
 
 const RARITY = {
@@ -457,15 +456,16 @@ const POOLS = {
   standard: {
     id:'standard', name:'星辉常驻', en:'STANDARD POOL', up:null,
     accent:'#ff9ecb', glow:'rgba(255,95,162,.5)',
-    desc:'包含少女、男角色、宠物、妖怪与 Boss 全部卡牌。飞入时先显示普通卡背，十连保底 SR，50 抽必出 SSR。',
+    desc:'收集全部系列卡牌。十连至少获得一张 SR，50 抽内必出 SSR。',
   },
   limited: {
-    id:'limited', name:'月华限定', en:'LIMITED POOL', up:'ssr_jiguang',
+    id:'limited', name:'星轨精选', en:'FEATURED POOL', up:'ssr_jiguang',
     accent:'#7df9ff', glow:'rgba(94,231,255,.5)',
-    desc:'限定 UP 卡池：SSR「极光」占 SSR 出率的 50%。十连保底 SR，50 抽必出 SSR。',
+    desc:'每七天轮换一次。抽到 SSR 时，有 50% 概率获得当期精选卡。',
   },
 };
 
+const FEATURED_CARDS = ['ssr_jiguang', 'male_xinghang', 'boss_ronghe', 'beauty_feitian'];
 const PULL_COST = { single: 60, ten: 540, tenTickets: 10 };
 
 /* 50 抽保底配置 */
@@ -486,8 +486,8 @@ const SIGNIN_REWARDS = [
 const DAILY_TASKS = [
   { id:'login', name:'今日登录', desc:'登录游戏即可完成',            points:20, reward:{ gems:20 } },
   { id:'pull',  name:'闪耀一抽', desc:'在卡池中抽卡 1 次',           points:30, reward:{ gems:30 } },
-  { id:'view',  name:'欣赏宝贝', desc:'查看任意 3 张卡牌详情',       points:20, reward:{ starlight:20 }, target:3 },
-  { id:'star',  name:'升星养成', desc:'任意卡牌升星或觉醒 1 次',     points:30, reward:{ gems:30 } },
+  { id:'battleWin', name:'星光小胜', desc:'在主线对决中取胜 1 次',   points:20, reward:{ starlight:30 } },
+  { id:'star',  name:'每日培养', desc:'提升任意卡牌等级、星级或觉醒 1 次', points:30, reward:{ gems:30 } },
 ];
 const DAILY_CHEST = { gems:100, tickets:1 };
 
@@ -501,45 +501,4 @@ const ACHIEVEMENTS = [
   { id:'power6000', name:'闪耀大师',   desc:'闪耀值达到 6000',             metric:'power',    target:6000, reward:{ gems:300, tickets:2 } },
   { id:'pulls100',  name:'星辉常客',   desc:'累计抽卡 100 次',             metric:'pulls',    target:100,  reward:{ gems:400, tickets:2 } },
   { id:'fivestar3', name:'完美收藏',   desc:'拥有 3 张 5 星卡牌',           metric:'fivestar', target:3,    reward:{ gems:500, tickets:5 } },
-];
-
-/* 商城 */
-const GEM_PACKS = [
-  { id:'g60',   rmb:6,   gems:60,   bonus:0 },
-  { id:'g300',  rmb:30,  gems:300,  bonus:30 },
-  { id:'g680',  rmb:68,  gems:680,  bonus:80 },
-  { id:'g1280', rmb:128, gems:1280, bonus:180 },
-  { id:'g3280', rmb:328, gems:3280, bonus:500 },
-  { id:'g6480', rmb:648, gems:6480, bonus:1200 },
-];
-
-const MONTHLY_CARD = {
-  id:'monthly', name:'闪耀月卡', rmb:30, days:30,
-  instant:{ gems:300 },
-  daily:{ gems:100, tickets:1 },
-};
-
-const NEWBIE_PACK = {
-  id:'newbie', name:'新手闪耀礼包', rmb:6, tag:'超值',
-  items:{ gems:300, tickets:3, sr:1 },
-  desc:'300 钻石 + 星券 ×3 + 随机 SR 卡牌 ×1',
-};
-
-const LIMITED_PACK = {
-  id:'limited', name:'月华限定礼包', rmb:18, tag:'限时',
-  items:{ gems:600, tickets:10, starlight:150 },
-  desc:'600 钻石 + 星券 ×10 + 星辉 ×150',
-};
-
-/* 免费福利（模拟激励视频） */
-const FREE_WELFARE = {
-  adGems:  { daily:3, gems:60 },
-  adPull:  { daily:2 },
-};
-
-const NOTICES = [
-  '新卡池「月华限定」开启，SSR 极光 概率 UP 中，50 抽必得 SSR',
-  '新闪卡已入库：宠物、妖怪、Boss、男性与五种风格美女，可在卡池与第 Ⅳ 章实战',
-  '重复卡牌可作为任意主卡升星材料，同卡 SR/SSR 更可进行觉醒突破',
-  '对决上阵数量只增不减：1 → 2 → 3 → 4 → 5，开打前可以调整阵容',
 ];

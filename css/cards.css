@@ -538,7 +538,7 @@
 .card.is-interactive.is-flipped:active .card-3d{ transform: rotateX(var(--rx)) rotateY(calc(var(--ry) + 180deg)) scale(.97); }
 
 /* =========================================================
-   GACHA JELLY FLY-IN & RARITY-DIFFERENTIATED BURST
+   GACHA LANDING & RARITY BURST
    ========================================================= */
 .res-single-cell.is-wait,
 .res-cell.is-wait{
@@ -546,27 +546,8 @@
   pointer-events: none;
 }
 
-.res-single-cell.is-dealt,
-.res-cell.is-dealt{
-  animation: cardFlyJelly .44s cubic-bezier(.22,.85,.32,1) forwards;
-}
-
-@keyframes cardFlyJelly{
-  0%{
-    opacity: 0;
-    transform: translate3d(var(--from-x, 0px), var(--from-y, 220px), 0) scale(.32);
-  }
-  58%{
-    opacity: 1;
-    transform: translate3d(0, -6px, 0) scale(1.14, 0.90);
-  }
-  78%{
-    transform: translate3d(0, 2px, 0) scale(0.94, 1.07);
-  }
-  100%{
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1, 1);
-  }
+.gacha-stage .card.is-fast-reveal .card-3d {
+  transition: none;
 }
 
 /* R: subtle cool silver shimmer */
@@ -605,4 +586,14 @@
 
 @media (prefers-reduced-motion: reduce){
   .card *, .card *::before, .card *::after{ animation-duration: 16s !important; }
+}
+/* Keep collection cards legible on narrow portrait screens. */
+.book-grid .card{ --rad:12px; }
+.book-grid .card .card-3d{
+  box-shadow:0 5px 14px #03071270,0 0 0 1px #d4ba8330;
+}
+.pool-cards .card{ --rad:11px; }
+@media(prefers-reduced-motion:reduce){
+  .card::before,.card .fx-prism,.card .fx-shine,.card .fx-sparkle,
+  .card .card-rim{ animation:none !important; }
 }

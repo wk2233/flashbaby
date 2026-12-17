@@ -1,7 +1,7 @@
 /* =========================================================
    闪光宝贝 · SHINING BABIES — game.js
    State, economy, 50-pull pity gacha, seamless jelly-deal & burst reveal,
-   touch swipe showcase, dupe star-up & SR/SSR awakening, UI rendering.
+   Collection, draw, growth, tasks, and page rendering.
    ========================================================= */
 
 /* ---------------- 1. utils ---------------- */
@@ -32,14 +32,13 @@ function fmtLeft(ms) {
 /* ---------------- 2. state ---------------- */
 const SAVE_KEY = 'flashbaby_save_v1';
 let state = null;
-let hadSave = false;
 
 function defaultState() {
   return {
-    v: 3,
+    v: 5,
     createdAt: Date.now(),
-    gems: 1200,
-    tickets: 5,
+    gems: 360,
+    tickets: 2,
     starlight: 120,
     owned: {},
     shards: {},
@@ -52,11 +51,10 @@ function defaultState() {
     achievements: {},
     seriesClaimed: {},
     newbieTenPullUsed: false,
-    firstBuyUsed: false,
-    newbiePackBought: false,
-    limitedPackBought: false,
-    monthly: { expireAt: 0, lastClaim: '' },
+    journey: { starterClaimed: false, lastSupply: '', claimed: {} },
+    gallery: Gallery.defaultState(),
     limitedEndsAt: 0,
+    featuredIndex: 0,
     settings: { sound: true, bgm: true },
     totalSpent: 0,
     battle: (typeof defaultBattleSave === 'function' ? defaultBattleSave() : { cleared: {}, claimed: {}, current: null, wins: 0, losses: 0, history: [] }),
@@ -92,6 +90,11 @@ function migrateState(s) {
   }
   if (s.achievements && s.achievements.firstUR) s.achievements.firstSSR = true;
   s.mainDeck = s.mainDeck.filter((id) => s.owned && s.owned[id] && CARD_MAP[id]).slice(0, (typeof BATTLE !== 'undefined' ? BATTLE.maxTeamSize : 5));
+  if (!s.journey || typeof s.journey !== 'object') s.journey = {};
+  if (!s.journey.claimed || typeof s.journey.claimed !== 'object') s.journey.claimed = {};
+  if (s.daily && typeof s.daily.freePullUsed !== 'boolean') s.daily.freePullUsed = s.daily.adPull > 0;
+  s.gallery = Gallery.migrate(s.gallery);
+  s.v = 5;
   return s;
 }
 
@@ -112,13 +115,13 @@ function save() {
 function ensureDaily() {
   const t = todayStr();
   if (!state.daily || state.daily.date !== t) {
-    state.daily = { date: t, tasks: { login: 1 }, claimed: {}, chest: false, adGems: 0, adPull: 0 };
+    state.daily = { date: t, tasks: { login: 1 }, claimed: {}, chest: false, freePullUsed: false };
     save();
   }
 }
 
 function bumpTask(id, n = 1) {
-  if (!state.daily) ensureDaily();
+  ensureDaily();
   const task = DAILY_TASKS.find((t) => t.id === id);
   if (!task) return;
   const target = task.target || 1;
@@ -208,6 +211,7 @@ function achProgress(a) {
 }
 
 function hasClaimable() {
+  if (Journey.hasClaimable()) return true;
   if (signinState().can) return true;
   if (state.daily) {
     if (activityPoints() >= 100 && !state.daily.chest) return true;
@@ -312,10 +316,6 @@ function updateResBar() {
 }
 
 function updateDots() {
-  const d1 = document.getElementById('dot-signin');
-  if (d1) d1.classList.toggle('show', signinState().can);
-  const d2 = document.getElementById('dot-freepull');
-  if (d2) d2.classList.toggle('show', (FREE_WELFARE.adPull.daily - (state.daily ? state.daily.adPull : 0)) > 0);
   const d3 = document.getElementById('tab-dot-task');
   if (d3) d3.classList.toggle('show', hasClaimable());
   const d4 = document.getElementById('tab-dot-battle');
@@ -339,8 +339,8 @@ function renderPage(page) {
     case 'home': renderHome(); break;
     case 'gacha': renderGacha(); break;
     case 'book': renderBook(); break;
-    case 'task': renderTask(); break;
-    case 'shop': renderShop(); break;
+    case 'task': renderTask(); Journey.renderGoals(); break;
+    case 'shop': Journey.renderSupply(); break;
     case 'battle': if (typeof Battle !== 'undefined') Battle.render(); break;
   }
 }
@@ -354,12 +354,17 @@ function refreshAll() {
 }
 
 function go(page, opts = {}) {
+  Gallery.close();
   if (currentPage === 'battle' && page !== 'battle' && typeof Battle !== 'undefined' && Battle.abort) {
     Battle.abort();
   }
   currentPage = page;
   $$('.page').forEach((p) => p.classList.toggle('active', p.id === 'page-' + page));
-  $$('.tab').forEach((t) => t.classList.toggle('active', t.dataset.page === page));
+  $$('.tab').forEach((t) => {
+    const active = t.dataset.page === page;
+    t.classList.toggle('active', active);
+    if (active) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
+  });
   const appEl = document.getElementById('app');
   if (appEl && page !== 'battle') appEl.classList.remove('in-battle-mode');
   const pages = document.getElementById('pages');
@@ -368,179 +373,8 @@ function go(page, opts = {}) {
   if (!opts.silent) SFX.tab();
 }
 
-/* ---------------- 7. HOME (Touch Swipe Showcase + One-Screen Fit) ---------------- */
-const SHOWCASE_IDS = ['ur_guanghui', 'beauty_feitian', 'male_xinghang', 'pet_qinglin', 'boss_ronghe'];
-let scIndex = 0;
-let scTimer = null;
-
-function buildShowcase() {
-  const stage = document.getElementById('showcase-stage');
-  const dotsEl = document.getElementById('showcase-dots');
-  if (!stage) return;
-  stage.innerHTML = '';
-  if (dotsEl) dotsEl.innerHTML = '';
-
-  SHOWCASE_IDS.forEach((id, i) => {
-    const item = document.createElement('div');
-    item.className = 'sc-item';
-    item.dataset.idx = i;
-    const card = CardView.el(CARD_MAP[id], {
-      size: 'md', stars: 5, level: 50, interactive: true, idle: true, eager: true,
-    });
-    item.appendChild(card);
-    item.addEventListener('click', () => {
-      if (scDragged) return;
-      if (i === scIndex) {
-        openDetail(id, { preview: true });
-      } else {
-        scIndex = i;
-        SFX.swipe();
-        updateShowcase();
-        restartShowcaseTimer();
-      }
-    });
-    stage.appendChild(item);
-
-    if (dotsEl) {
-      const dot = document.createElement('i');
-      dot.dataset.idx = i;
-      dot.addEventListener('click', () => {
-        scIndex = i;
-        SFX.swipe();
-        updateShowcase();
-        restartShowcaseTimer();
-      });
-      dotsEl.appendChild(dot);
-    }
-  });
-  bindShowcaseSwipe();
-  updateShowcase();
-}
-
-function showcaseOffset(i, cur, len) {
-  let off = i - cur;
-  const half = Math.floor(len / 2);
-  if (off > half) off -= len;
-  if (off < -half) off += len;
-  return off;
-}
-
-function updateShowcase(dragPx = 0) {
-  const len = SHOWCASE_IDS.length;
-  const dragRatio = Math.max(-1, Math.min(1, dragPx / 160));
-  const items = $$('#showcase-stage .sc-item');
-
-  items.forEach((item, i) => {
-    const off = showcaseOffset(i, scIndex, len) + dragRatio;
-    const abs = Math.abs(off);
-    const isCenter = Math.abs(off) < 0.35;
-    item.classList.toggle('is-center', isCenter);
-    item.classList.toggle('is-dragging', dragPx !== 0);
-
-    if (abs > 1.65) {
-      item.style.opacity = '0';
-      item.style.pointerEvents = 'none';
-      item.style.zIndex = '1';
-      item.style.transform = 'translate(-50%,-50%) translateX(' + (off * 80).toFixed(1) + '%) scale(0.56)';
-      return;
-    }
-
-    item.style.pointerEvents = 'auto';
-    const tx = off * 72;
-    const rotY = -off * 24;
-    const sc = Math.max(0.68, 1 - abs * 0.26);
-    const op = Math.max(0.28, 1 - abs * 0.45);
-    item.style.transform = 'translate(-50%,-50%) translateX(' + tx.toFixed(1) + '%) rotateY(' + rotY.toFixed(1) + 'deg) scale(' + sc.toFixed(3) + ')';
-    item.style.opacity = op.toFixed(2);
-    item.style.zIndex = abs < 0.4 ? '4' : (abs < 1.1 ? '3' : '2');
-    item.style.filter = abs < 0.25 ? 'none' : 'brightness(' + Math.max(0.55, 1 - abs * 0.35).toFixed(2) + ')';
-  });
-
-  $$('#showcase-dots i').forEach((d, i) => {
-    d.classList.toggle('on', i === scIndex);
-  });
-}
-
-let scSwipeBound = false;
-let scDragged = false;
-function bindShowcaseSwipe() {
-  if (scSwipeBound) return;
-  const host = document.getElementById('home-showcase');
-  if (!host) return;
-  scSwipeBound = true;
-
-  let startX = 0, startY = 0, startT = 0, dx = 0, mode = null; // 'h' | 'v' | null
-
-  const onStart = (x, y) => {
-    startX = x; startY = y; startT = performance.now();
-    dx = 0; mode = null; scDragged = false;
-    if (scTimer) { clearInterval(scTimer); scTimer = null; }
-  };
-
-  const onMove = (x, y, ev) => {
-    if (startT === 0) return;
-    const diffX = x - startX;
-    const diffY = y - startY;
-    if (!mode) {
-      if (Math.abs(diffX) > 7 || Math.abs(diffY) > 7) {
-        mode = Math.abs(diffX) >= Math.abs(diffY) ? 'h' : 'v';
-      }
-    }
-    if (mode === 'h') {
-      if (ev && ev.cancelable) ev.preventDefault();
-      dx = diffX;
-      if (Math.abs(dx) > 10) scDragged = true;
-      updateShowcase(dx);
-    }
-  };
-
-  const onEnd = () => {
-    if (startT === 0) return;
-    const elapsed = Math.max(1, performance.now() - startT);
-    const vel = Math.abs(dx) / elapsed;
-    if (mode === 'h' && (Math.abs(dx) > 36 || (vel > 0.35 && Math.abs(dx) > 16))) {
-      const len = SHOWCASE_IDS.length;
-      if (dx < 0) scIndex = (scIndex + 1) % len;
-      else scIndex = (scIndex + len - 1) % len;
-      SFX.swipe();
-    }
-    startT = 0; dx = 0; mode = null;
-    updateShowcase(0);
-    restartShowcaseTimer();
-    setTimeout(() => { scDragged = false; }, 60);
-  };
-
-  host.addEventListener('touchstart', (e) => {
-    if (e.touches.length === 1) onStart(e.touches[0].clientX, e.touches[0].clientY);
-  }, { passive: true });
-  host.addEventListener('touchmove', (e) => {
-    if (e.touches.length === 1) onMove(e.touches[0].clientX, e.touches[0].clientY, e);
-  }, { passive: false });
-  host.addEventListener('touchend', onEnd, { passive: true });
-  host.addEventListener('touchcancel', onEnd, { passive: true });
-
-  // Desktop mouse drag support
-  let mouseDown = false;
-  host.addEventListener('mousedown', (e) => {
-    if (e.button !== 0 || e.target.closest('.showcase-nav, .showcase-dots')) return;
-    mouseDown = true;
-    onStart(e.clientX, e.clientY);
-  });
-  window.addEventListener('mousemove', (e) => { if (mouseDown) onMove(e.clientX, e.clientY, e); });
-  window.addEventListener('mouseup', () => { if (mouseDown) { mouseDown = false; onEnd(); } });
-}
-
-function restartShowcaseTimer() {
-  if (scTimer) clearInterval(scTimer);
-  scTimer = setInterval(() => {
-    if (currentPage !== 'home') return;
-    if (document.hidden) return;
-    scIndex = (scIndex + 1) % SHOWCASE_IDS.length;
-    updateShowcase();
-  }, 5200);
-}
-
 function renderHome() {
+  Gallery.renderHome();
   const t = currentTitle();
   const elTitle = document.getElementById('home-title');
   if (elTitle) elTitle.textContent = t.cur.name;
@@ -559,37 +393,30 @@ function renderHome() {
       nextTxt.textContent = '已达最高称号 · 万华之主';
     }
   }
-  const st = signinState();
-  const qs = document.getElementById('quick-signin-sub');
-  if (qs) qs.textContent = st.can ? '第' + st.todayDay + '天可领' : '今日已签';
-  const remPull = FREE_WELFARE.adPull.daily - state.daily.adPull;
-  const qf = document.getElementById('quick-freepull-sub');
-  if (qf) qf.textContent = remPull > 0 ? '剩余 ' + remPull + ' 次' : '今日已领';
-  const ql = document.getElementById('quick-limited-sub');
-  if (ql) ql.textContent = Date.now() < state.limitedEndsAt ? '极光 UP 中' : '已结束';
-}
-
-function buildNotice() {
-  const track = document.getElementById('notice-track');
-  if (!track) return;
-  const text = NOTICES.map((n) => '<span>' + n + '</span>').join('');
-  track.innerHTML = text + text;
+  Journey.renderHome();
 }
 
 /* ---------------- 8. GACHA (50-Pull Pity + Realistic R/SR/SSR Rates) ---------------- */
 function isNewbieFree() { return !state.newbieTenPullUsed; }
 
-function pickRarity() {
-  const p = state.pity;
-  if (p.ssr >= PITY.ssr - 1) return 'SSR';
-  let ssr = RARITY.SSR.rate / 100; // 2%
-  if (p.ssr >= PITY.ssrSoftStart) {
-    const k = (p.ssr - PITY.ssrSoftStart + 1) / (PITY.ssr - PITY.ssrSoftStart);
+function isDailyFreePull() { return !state.daily.freePullUsed; }
+
+function drawOdds(pity) {
+  if (pity >= PITY.ssr - 1) return { SSR: 1, SR: 0, R: 0 };
+  let ssr = RARITY.SSR.rate / 100;
+  if (pity >= PITY.ssrSoftStart - 1) {
+    const k = (pity - PITY.ssrSoftStart + 2) / (PITY.ssr - PITY.ssrSoftStart + 1);
     ssr = ssr + (1 - ssr) * Math.pow(k, 1.8);
   }
+  const sr = Math.min(1 - ssr, RARITY.SR.rate / 100);
+  return { SSR: ssr, SR: sr, R: 1 - ssr - sr };
+}
+
+function pickRarity() {
+  const odds = drawOdds(state.pity.ssr);
   const r = Math.random();
-  if (r < ssr) return 'SSR';
-  if (r < ssr + RARITY.SR.rate / 100) return 'SR';
+  if (r < odds.SSR) return 'SSR';
+  if (r < odds.SSR + odds.SR) return 'SR';
   return 'R';
 }
 
@@ -628,15 +455,19 @@ function canAffordTen() {
 }
 
 function doPull(kind) {
-  if (currentPool === 'limited' && Date.now() > state.limitedEndsAt) {
-    currentPool = 'standard';
-    toast('限定卡池已结束，已切换至星辉常驻', 'warn', 'spark');
+  if (stageState.active) return;
+  ensureDaily();
+  if (syncFeatured() && currentPool === 'limited') {
     renderGacha();
+    toast('精选卡池已轮换，请确认当期卡牌', 'info', 'spark');
     return;
   }
   if (kind === 'single') {
-    if (!canAffordSingle()) { needCurrency('单抽需要 1 张星券或 60 钻石'); return; }
-    if (state.tickets >= 1) state.tickets--; else state.gems -= PULL_COST.single;
+    if (isDailyFreePull()) state.daily.freePullUsed = true;
+    else {
+      if (!canAffordSingle()) { needCurrency('单抽需要 1 张星券或 60 钻石'); return; }
+      if (state.tickets >= 1) state.tickets--; else state.gems -= PULL_COST.single;
+    }
   } else {
     if (!canAffordTen()) { needCurrency('十连需要 540 钻石或 10 张星券'); return; }
     if (isNewbieFree()) state.newbieTenPullUsed = true;
@@ -663,7 +494,7 @@ function doPull(kind) {
   save();
   updateResBar();
   updateDots();
-  playGacha(kind, results, currentPool);
+  playGacha(kind, results);
 }
 
 function needCurrency(msg) {
@@ -672,9 +503,9 @@ function needCurrency(msg) {
   openModal(
     '<div class="modal-title">余额不足</div>' +
     '<div class="modal-sub">' + msg + '</div>' +
-    '<div class="modal-body" style="text-align:center">前往商城充值，或观看免费激励视频领取钻石与免费单抽。</div>' +
+    '<div class="modal-body" style="text-align:center">领取每日补给，或继续挑战主线获取星券与钻石。</div>' +
     '<div class="modal-actions"><button class="btn btn-ghost" data-action="close-modal">再想想</button>' +
-    '<button class="btn btn-primary" data-action="go-shop-from-modal">去商城</button></div>'
+    '<button class="btn btn-primary" data-action="go-shop">查看补给</button></div>'
   );
 }
 
@@ -691,13 +522,13 @@ function renderGacha() {
     banner.classList.toggle('limited', currentPool === 'limited');
     banner.style.setProperty('--pb-glow', pool.glow);
     banner.style.setProperty('--pb-accent', pool.accent);
-    const upCard = pool.up ? CARD_MAP[pool.up] : CARD_MAP['ssr_boy_xuanyang'];
+    const upCard = CARD_MAP[pool.up || 'ur_guanghui'];
     banner.innerHTML =
       '<div class="pb-inner">' +
         '<div class="pb-text">' +
           '<div class="pb-kicker">' + pool.en + '</div>' +
           '<div class="pb-name">' + pool.name + '</div>' +
-          '<div class="pb-up">' + (pool.up ? 'UP <b>' + upCard.name + ' · 攻击SSR</b>' : '全 ' + CARDS.length + ' 卡 · <b>少女/男角/宠物/妖怪/Boss</b>') + '</div>' +
+          '<div class="pb-up">' + (pool.up ? 'UP <b>' + upCard.name + ' · ' + CARD_ROLES[upCard.role].name + ' SSR</b>' : '全 ' + CARDS.length + ' 卡 · <b>少女与灵宠</b>') + '</div>' +
           '<p class="pb-desc">' + pool.desc + '</p>' +
           '<div class="pb-timer"><i></i><span class="js-limited-timer">' + (currentPool === 'limited' ? '剩余 ' + fmtLeft(state.limitedEndsAt - Date.now()) : '常驻开放 · 50抽必出SSR') + '</span></div>' +
         '</div>' +
@@ -721,7 +552,10 @@ function renderGacha() {
   }
 
   const c1 = document.getElementById('cost1');
-  if (c1) c1.innerHTML = state.tickets >= 1 ? '<svg><use href="#i-ticket"/></svg>1' : '<svg><use href="#i-diamond"/></svg>' + PULL_COST.single;
+  if (c1) {
+    c1.innerHTML = isDailyFreePull() ? '<span class="free">今日免费</span>' :
+      (state.tickets >= 1 ? '<svg><use href="#i-ticket"/></svg>1' : '<svg><use href="#i-diamond"/></svg>' + PULL_COST.single);
+  }
   const c10 = document.getElementById('cost10');
   const tag = document.getElementById('ten-tag');
   if (c10 && tag) {
@@ -753,127 +587,32 @@ function renderGacha() {
   }
 }
 
-/* ---------------- 9. SEAMLESS GACHA STAGE (Fly-in Jelly -> Specific Burst Flip -> Stay In Place) ---------------- */
-let stageTimers = [];
+/* ---------------- 9. GACHA STAGE ---------------- */
 let gachaToken = 0;
-let stageState = { active: false, phase: 'idle', kind: null, results: null, nodes: [], onSpotlightTap: null };
-
-let stageDelayWaiters = [];
+let stageState = { active: false, phase: 'idle' };
+const stageTimers = new Map();
 
 function clearStageTimers() {
-  stageTimers.forEach((t) => clearTimeout(t));
-  stageTimers = [];
-  const pending = stageDelayWaiters;
-  stageDelayWaiters = [];
-  pending.forEach((w) => {
-    if (!w.done) {
-      w.done = true;
-      w.resolve(false);
-    }
+  stageTimers.forEach((resolve, timer) => {
+    clearTimeout(timer);
+    resolve(false);
   });
+  stageTimers.clear();
 }
 
 function stageDelay(ms, token) {
   return new Promise((resolve) => {
-    const waiter = { done: false, resolve };
-    const t = setTimeout(() => {
-      if (waiter.done) return;
-      waiter.done = true;
+    const timer = setTimeout(() => {
+      stageTimers.delete(timer);
       resolve(gachaToken === token && stageState.active);
     }, ms);
-    waiter.t = t;
-    stageTimers.push(t);
-    stageDelayWaiters.push(waiter);
+    stageTimers.set(timer, resolve);
   });
 }
 
 function setGachaHint(text) {
   const hint = document.getElementById('gs-hint');
   if (hint) hint.textContent = text;
-}
-
-function buildMeteorStars() {
-  const host = document.getElementById('gs-flight-stars');
-  if (!host) return;
-  host.innerHTML = '';
-  for (let i = 0; i < 42; i++) {
-    const star = document.createElement('i');
-    const angle = Math.random() * Math.PI * 2;
-    const dist = 18 + Math.random() * 90;
-    star.style.setProperty('--sx', Math.cos(angle) * dist + 'px');
-    star.style.setProperty('--sy', Math.sin(angle) * dist + 'px');
-    star.style.animationDelay = (-Math.random() * 1.5) + 's';
-    star.style.animationDuration = (0.85 + Math.random() * 0.9) + 's';
-    host.appendChild(star);
-  }
-}
-
-function showMeteorFlight() {
-  const flight = document.getElementById('gs-flight');
-  const content = document.getElementById('gs-content');
-  buildMeteorStars();
-  if (flight) flight.hidden = false;
-  if (content) content.classList.add('is-meteor');
-}
-
-function hideMeteorFlight() {
-  const flight = document.getElementById('gs-flight');
-  const content = document.getElementById('gs-content');
-  if (flight) flight.hidden = true;
-  if (content) content.classList.remove('is-meteor');
-}
-
-function hideSpotlight() {
-  const spot = document.getElementById('gs-spotlight');
-  const host = document.getElementById('gs-spot-card');
-  if (spot) spot.hidden = true;
-  if (host) host.innerHTML = '';
-  stageState.onSpotlightTap = null;
-}
-
-function showSpotlight(node, token) {
-  return new Promise((resolve) => {
-    if (gachaToken !== token) { resolve(false); return; }
-    const spot = document.getElementById('gs-spotlight');
-    const host = document.getElementById('gs-spot-card');
-    const rarityEl = document.getElementById('gs-spot-rarity');
-    const nameEl = document.getElementById('gs-spot-name');
-    const stage = document.getElementById('gacha-stage');
-    const res = node.res;
-    const own = state.owned[res.card.id];
-    if (host) {
-      host.innerHTML = '';
-      host.appendChild(CardView.el(res.card, {
-        size: 'lg', idle: true, eager: true,
-        stars: own ? own.star : 1,
-        level: own ? own.level : 1,
-        awake: own ? own.awake : 0,
-        style: '--cw:min(250px, 68vw);--fs:16px',
-      }));
-    }
-    if (rarityEl) rarityEl.textContent = res.rarity + ' · ' + (RARITY[res.rarity] ? RARITY[res.rarity].name : '');
-    if (nameEl) nameEl.textContent = res.card.name + ' · ' + res.card.title;
-    if (spot) {
-      spot.hidden = false;
-      spot.dataset.rarity = res.rarity;
-    }
-    if (stage) {
-      stage.dataset.phase = 'spotlight';
-      stage.dataset.rarity = res.rarity;
-    }
-    stageState.phase = 'spotlight';
-    setGachaHint('轻触屏幕，继续翻开');
-    stageState.onSpotlightTap = () => {
-      stageState.onSpotlightTap = null;
-      hideSpotlight();
-      if (stage && gachaToken === token) {
-        stage.dataset.phase = 'flipping';
-        stageState.phase = 'flipping';
-        setGachaHint('一张张翻开');
-      }
-      resolve(gachaToken === token && stageState.active);
-    };
-  });
 }
 
 function rarityColors(r) {
@@ -888,67 +627,101 @@ function topRarity(results) {
   return results.reduce((a, b) => (RARITY[a.rarity].order >= RARITY[b.rarity].order ? a : b)).rarity;
 }
 
-function revealOneCard(node, isTen) {
+function clearGachaFocus() {
+  const focus = document.getElementById('gs-focus');
+  if (!focus) return;
+  focus.hidden = true;
+  focus.classList.remove('is-visible', 'is-ready');
+  focus.querySelector('.gs-focus-photo')?.replaceChildren();
+}
+
+async function showGachaFocus(node, token) {
+  const focus = document.getElementById('gs-focus');
+  const photo = focus?.querySelector('.gs-focus-photo');
+  const name = focus?.querySelector('.gs-focus-name');
+  if (!focus || !photo || !name || !node) return true;
+
+  const source = node.el.getBoundingClientRect();
+  const card = node.el.cloneNode(true);
+  card.classList.remove('is-flipped', 'is-flipping', 'is-burst-r', 'is-burst-sr', 'is-burst-ssr');
+  card.classList.add('is-fast-reveal');
+  photo.replaceChildren(card);
+  name.textContent = '— ' + node.res.card.name + ' —';
+  focus.dataset.rarity = node.res.rarity;
+  focus.hidden = false;
+  const destination = photo.getBoundingClientRect();
+  if (!source.width || !destination.width) { clearGachaFocus(); return true; }
+  photo.style.setProperty('--from-x', (source.left + source.width / 2 - destination.left - destination.width / 2) + 'px');
+  photo.style.setProperty('--from-y', (source.top + source.height / 2 - destination.top - destination.height / 2) + 'px');
+  photo.style.setProperty('--from-scale-x', String(source.width / destination.width));
+  photo.style.setProperty('--from-scale-y', String(source.height / destination.height));
+  if (!(await stageDelay(35, token))) return false;
+  focus.classList.add('is-ready', 'is-visible');
+  if (!(await stageDelay(node.res.rarity === 'SSR' ? 950 : 720, token))) return false;
+  focus.classList.remove('is-visible');
+  if (!(await stageDelay(300, token))) return false;
+  clearGachaFocus();
+  return true;
+}
+
+function revealOneCard(node, isTen, effects) {
   if (!node || node.revealed) return;
   node.revealed = true;
   const r = node.res.rarity;
   const el = node.el;
   el.dataset.rarity = r;
-  el.classList.remove('is-ordinary');
   const cell = node.cell;
-  if (cell) cell.dataset.rarity = r;
+  cell.dataset.rarity = r;
+  el.classList.toggle('is-flipping', effects);
+  el.classList.toggle('is-fast-reveal', !effects);
+  el.classList.remove('is-ordinary', 'is-flipped');
+  cell.classList.add('is-revealed');
+  if (!effects) return;
 
-  // Center coordinates of this exact card for localized SR/SSR gold burst
   const rect = el.getBoundingClientRect();
   const cx = rect.width ? (rect.left + rect.width / 2) : window.innerWidth / 2;
   const cy = rect.height ? (rect.top + rect.height / 2) : window.innerHeight * 0.45;
 
-  el.classList.add('is-flipping');
-  requestAnimationFrame(() => el.classList.remove('is-flipped'));
-
   if (r === 'SSR') {
     el.classList.add('is-burst-ssr');
-    const stage = document.getElementById('gacha-stage');
-    if (stage) {
-      stage.dataset.phase = 'explode';
-      const flash = stage.querySelector('.gs-flash');
-      if (flash) {
-        flash.classList.remove('is-go');
-        void flash.offsetWidth;
-        flash.classList.add('is-go');
-      }
-    }
     SFX.ssrBurst();
-    Fx.burst(rarityColors('SSR'), { x: cx, y: cy, count: isTen ? 115 : 150, power: 1.32 });
+    Fx.burst(rarityColors('SSR'), { x: cx, y: cy, count: isTen ? 58 : 105, power: 1.22 });
   } else if (r === 'SR') {
     el.classList.add('is-burst-sr');
-    SFX.srBurst();
-    Fx.burst(rarityColors('SR'), { x: cx, y: cy, count: isTen ? 58 : 85, power: 0.92 });
+    SFX.reveal('SR');
+    Fx.burst(rarityColors('SR'), { x: cx, y: cy, count: isTen ? 32 : 64, power: 0.92 });
   } else {
     el.classList.add('is-burst-r');
     SFX.flip();
     Fx.burst(rarityColors('R'), { x: cx, y: cy, count: isTen ? 12 : 24, power: 0.5 });
   }
 
-  cell.classList.add('is-revealed');
 }
 
-function playGacha(kind, results, poolId) {
+function playGacha(kind, results) {
   const stage = document.getElementById('gacha-stage');
   const content = document.getElementById('gs-content');
-  const hint = document.getElementById('gs-hint');
   if (!stage || !content) return;
+  const app = document.getElementById('app');
+  const returnFocus = document.activeElement;
 
   const top = topRarity(results);
   clearStageTimers();
+  clearGachaFocus();
   Fx.clearBurst();
   content.innerHTML = '';
+  stage.querySelector('.gs-flash')?.classList.remove('is-go');
 
   stage.dataset.rarity = 'R';
   stage.dataset.phase = 'meteor';
   stage.classList.add('active');
+  stage.inert = false;
   stage.setAttribute('aria-hidden', 'false');
-  if (hint) hint.textContent = '跟随流星';
+  setGachaHint('跟随流星');
+  const skip = document.getElementById('gs-skip');
+  if (skip) skip.hidden = false;
+  if (app) app.inert = true;
+  skip?.focus({ preventScroll: true });
 
   const cardNodes = [];
   let footEl = null;
@@ -1037,65 +810,54 @@ function playGacha(kind, results, poolId) {
   }
 
   const token = ++gachaToken;
-  stageState = { active: true, phase: 'meteor', kind, results, poolId, nodes: cardNodes, footEl, onSpotlightTap: null, token };
-
-  showMeteorFlight();
+  stageState = { active: true, phase: 'meteor', nodes: cardNodes, footEl, flight: null, returnFocus };
   SFX.open();
-
-  requestAnimationFrame(() => {
-    const originX = window.innerWidth / 2;
-    const originY = window.innerHeight * 0.38;
-    cardNodes.forEach(({ cell }) => {
-      const r = cell.getBoundingClientRect();
-      const cx = r.left + r.width / 2;
-      const cy = r.top + r.height / 2;
-      cell.style.setProperty('--from-x', (originX - cx).toFixed(1) + 'px');
-      cell.style.setProperty('--from-y', (originY - cy).toFixed(1) + 'px');
-    });
-    runGachaSequence(token, kind);
-  });
+  runGachaSequence(token, kind, top);
 }
 
-async function runGachaSequence(token, kind) {
+async function runGachaSequence(token, kind, top) {
   const stage = document.getElementById('gacha-stage');
-  const alive = await stageDelay(1680, token);
-  if (!alive) return;
-  hideMeteorFlight();
-  if (stage) stage.dataset.phase = 'dealing';
-  stageState.phase = 'dealing';
-  setGachaHint('普通卡飞入');
+  const flightHost = document.getElementById('gs-flight');
+  const canvas = document.getElementById('gs-flight-canvas');
+  if (!canvas || !flightHost) { finishGachaReveal(true); return; }
 
-  for (let i = 0; i < stageState.nodes.length; i++) {
-    if (gachaToken !== token) return;
-    const node = stageState.nodes[i];
-    node.cell.classList.remove('is-wait');
-    node.cell.classList.add('is-dealt');
-    SFX.cardDeal();
-    stageTimers.push(setTimeout(() => { if (gachaToken === token) SFX.jellyLand(); }, 240));
-    const gap = kind === 'single' ? 420 : 170;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const nodes = stageState.nodes;
+  flightHost.hidden = false;
+  stageState.flight = MeteorFlight.play(canvas, nodes.map((node) => node.el), (index) => {
+    if (token !== gachaToken) return;
+    nodes[index].cell.classList.remove('is-wait');
+    nodes[index].cell.classList.add('is-landed');
+    if (!reducedMotion && (index === 0 || index === nodes.length - 1)) SFX.jellyLand();
+  });
+
+  const landed = await stageState.flight.finished;
+  if (!landed || gachaToken !== token) return;
+  stageState.flight = null;
+  flightHost.hidden = true;
+  stage.dataset.phase = 'flipping';
+  stage.dataset.rarity = top;
+  stageState.phase = 'flipping';
+  setGachaHint('流星落定');
+  if (reducedMotion) {
+    finishGachaReveal(true);
+    return;
+  }
+
+  stage.querySelector('.gs-flash')?.classList.add('is-go');
+  SFX.burst();
+  if (!(await stageDelay(115, token))) return;
+  for (const node of nodes) {
+    revealOneCard(node, kind === 'ten', true);
+    const gap = node.res.rarity === 'SSR' ? 225 : node.res.rarity === 'SR' ? 145 : 85;
     if (!(await stageDelay(gap, token))) return;
   }
-
-  if (!(await stageDelay(160, token))) return;
-  if (stage) stage.dataset.phase = 'flipping';
-  stageState.phase = 'flipping';
-  setGachaHint('一张张翻开');
-
-  for (let i = 0; i < stageState.nodes.length; i++) {
-    if (gachaToken !== token) return;
-    const node = stageState.nodes[i];
-    revealOneCard(node, kind === 'ten');
-    const high = node.res.rarity === 'SR' || node.res.rarity === 'SSR';
-    if (high) {
-      if (!(await stageDelay(280, token))) return;
-      if (!(await showSpotlight(node, token))) return;
-      if (!(await stageDelay(180, token))) return;
-    } else if (!(await stageDelay(kind === 'single' ? 360 : 240, token))) {
-      return;
-    }
+  if (kind === 'ten' && top !== 'R') {
+    if (!(await stageDelay(280, token))) return;
+    const featured = nodes.find(node => node.res.rarity === top);
+    if (!(await showGachaFocus(featured, token))) return;
   }
-
-  if (gachaToken === token) finishGachaReveal(true);
+  if (await stageDelay(310, token)) finishGachaReveal(true);
 }
 
 function finishGachaReveal(fromSequence) {
@@ -1103,45 +865,61 @@ function finishGachaReveal(fromSequence) {
   if (!stage || !stageState.active || stageState.phase === 'result') return;
   if (!fromSequence) gachaToken++;
   clearStageTimers();
-  hideMeteorFlight();
-  hideSpotlight();
+  clearGachaFocus();
+  stageState.flight?.cancel();
+  stageState.flight = null;
+  const flightHost = document.getElementById('gs-flight');
+  if (flightHost) flightHost.hidden = true;
+  if (!fromSequence) {
+    Fx.clearBurst();
+    stage.querySelector('.gs-flash')?.classList.remove('is-go');
+  }
 
-  const isTen = stageState.kind === 'ten';
-  (stageState.nodes || []).forEach((node) => {
-    node.cell.classList.remove('is-wait');
-    node.cell.classList.add('is-dealt');
-    if (!node.revealed) {
-      revealOneCard(node, isTen);
+  stage.dataset.rarity = topRarity(stageState.nodes.map((node) => node.res));
+  stageState.nodes.forEach((node) => {
+    node.cell.classList.remove('is-wait', 'is-landed');
+    if (!fromSequence) {
+      node.el.classList.add('is-fast-reveal');
+      node.el.classList.remove('is-flipping', 'is-burst-r', 'is-burst-sr', 'is-burst-ssr');
     }
-    // Allow tapping revealed card to inspect details
-    node.cell.addEventListener('click', (e) => {
-      e.stopPropagation();
+    revealOneCard(node, false, false);
+    node.cell.addEventListener('click', (event) => {
+      event.stopPropagation();
       if (stageState.phase === 'result') openDetail(node.res.card.id);
     });
   });
 
   stage.dataset.phase = 'result';
   stageState.phase = 'result';
-  if (stageState.footEl) stageState.footEl.classList.remove('is-hidden');
+  stageState.footEl?.classList.remove('is-hidden');
+  const skip = document.getElementById('gs-skip');
+  if (skip) {
+    const hadFocus = document.activeElement === skip;
+    skip.hidden = true;
+    if (hadFocus) stageState.footEl?.querySelector('.btn-res')?.focus({ preventScroll: true });
+  }
   refreshAll();
 }
 
 function closeStage() {
   const stage = document.getElementById('gacha-stage');
   if (!stage || stageState.phase !== 'result') return;
-  clearStageTimers();
+  const token = ++gachaToken;
+  const returnFocus = stageState.returnFocus;
   stage.classList.remove('active');
   stage.dataset.phase = 'idle';
+  stage.inert = true;
   stage.setAttribute('aria-hidden', 'true');
-  hideMeteorFlight();
-  hideSpotlight();
-  stageState = { active: false, phase: 'idle', kind: null, results: null, nodes: [], onSpotlightTap: null };
+  stageState = { active: false, phase: 'idle' };
+  const app = document.getElementById('app');
+  if (app) app.inert = false;
+  if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
   SFX.tab();
   setTimeout(() => {
+    if (token !== gachaToken) return;
     Fx.clearBurst();
-    const c = document.getElementById('gs-content');
-    if (c) c.innerHTML = '';
-  }, 360);
+    document.getElementById('gs-content')?.replaceChildren();
+  }, 280);
   refreshAll();
 }
 
@@ -1152,6 +930,7 @@ let detailTab = 'story';
 let detailGrow = 'level';
 
 function renderBook() {
+  Gallery.renderBook();
   const owned = ownedCount();
   const total = CARDS.length;
   const pct = Math.round((owned / total) * 100);
@@ -1178,8 +957,8 @@ function renderBook() {
     const types = [
       { key: 'ALL', label: '全类型' },
       { key: 'girl', label: '少女' },
+      { key: 'pet', label: '灵宠' },
       { key: 'boy', label: '男角色' },
-      { key: 'pet', label: '宠物' },
       { key: 'monster', label: '怪物' },
     ];
     filterHost.innerHTML =
@@ -1195,10 +974,11 @@ function renderBook() {
   if (!host) return;
   host.innerHTML = '';
 
+  const matchesFilter = (card) =>
+    (bookFilter === 'ALL' || card.rarity === bookFilter) &&
+    (bookTypeFilter === 'ALL' || card.type === bookTypeFilter);
   const ownedCards = CARDS
-    .filter((c) => state.owned[c.id] &&
-      (bookFilter === 'ALL' || c.rarity === bookFilter) &&
-      (bookTypeFilter === 'ALL' || c.type === bookTypeFilter))
+    .filter((card) => state.owned[card.id] && matchesFilter(card))
     .sort((a, b) => {
       const aMain = state.mainDeck.includes(a.id) ? 1 : 0;
       const bMain = state.mainDeck.includes(b.id) ? 1 : 0;
@@ -1217,7 +997,7 @@ function renderBook() {
         '<span class="sh-dot" style="background:#7df9ff;color:#7df9ff"></span>' +
         '<div><h3>我的闪卡合集</h3><em>MY COLLECTION · 出战主卡 ' + state.mainDeck.length + '/' + BATTLE.maxTeamSize + '</em></div>' +
       '</div>' +
-      '<span class="bf-count">点击卡牌养成/设主卡</span>' +
+      '<span class="bf-count">点击卡牌查看档案</span>' +
     '</div>';
 
   if (ownedCards.length) {
@@ -1256,11 +1036,36 @@ function renderBook() {
     const empty = document.createElement('div');
     empty.className = 'book-empty glass';
     empty.innerHTML =
-      '<p>' + (owned === 0 ? '你还没有获得闪光卡牌，快去卡池召唤你的第一张闪卡吧！' : '该筛选条件下暂时还没有卡牌') + '</p>' +
-      (owned === 0 ? '<button class="btn btn-primary btn-sm" data-action="go-gacha">前往卡池抽卡</button>' : '');
+      '<p>' + (owned === 0 ? '收藏展厅有一张纪念闪卡等你翻开。' : '该筛选下暂时没有已收藏的卡牌') + '</p>' +
+      (owned === 0 ? '<button class="btn btn-primary btn-sm" data-action="go-home">前往收藏展厅</button>' : '');
     colSection.appendChild(empty);
   }
   host.appendChild(colSection);
+
+  const uncollected = CARDS
+    .filter((card) => !state.owned[card.id] && matchesFilter(card) && (card.type === 'girl' || card.type === 'pet'))
+    .sort((a, b) => RARITY[b.rarity].order - RARITY[a.rarity].order);
+  if (uncollected.length) {
+    const catalog = document.createElement('section');
+    catalog.className = 'series-block gallery-catalog';
+    catalog.innerHTML =
+      '<div class="series-head"><div class="sh-left"><h3>待收藏的少女与灵宠</h3></div>' +
+      '<span class="bf-count">' + uncollected.length + ' 张</span></div>';
+    const grid = document.createElement('div');
+    grid.className = 'book-grid';
+    uncollected.forEach((card) => {
+      const cell = document.createElement('button');
+      cell.type = 'button';
+      cell.className = 'book-cell gallery-catalog-card';
+      cell.dataset.action = 'gallery-view';
+      cell.dataset.card = card.id;
+      cell.setAttribute('aria-label', '鉴赏' + card.name + '，尚未收藏');
+      cell.appendChild(CardView.el(card, { size: 'xs', lite: true, stars: 0 }));
+      grid.appendChild(cell);
+    });
+    catalog.appendChild(grid);
+    host.appendChild(catalog);
+  }
 
   /* 系列羁绊奖励 */
   const bonusWrap = document.createElement('div');
@@ -1370,14 +1175,14 @@ function toggleMainDeck(cardId) {
   openDetail(cardId);
 }
 
-function openDetail(cardId, opts = {}) {
+function openDetail(cardId) {
   const card = CARD_MAP[cardId];
   if (!card) return;
   const own = state.owned[cardId];
-  const preview = !!opts.preview;
+  const canView = card.type === 'girl' || card.type === 'pet';
   const r = RARITY[card.rarity];
-  const star = own ? own.star : (preview ? 5 : 0);
-  const level = own ? (own.level || 1) : (preview ? 50 : 1);
+  const star = own ? own.star : 0;
+  const level = own ? (own.level || 1) : 1;
   const awake = own ? (own.awake || 0) : 0;
   const dupes = own ? (own.dupes || 0) : 0;
   const typeObj = CARD_TYPES[card.type] || CARD_TYPES.girl;
@@ -1535,7 +1340,8 @@ function openDetail(cardId, opts = {}) {
       '<div class="detail-top">' +
         '<div class="detail-card-wrap"></div>' +
         '<div class="detail-btn-row">' +
-          '<button class="btn btn-ghost btn-sm" data-action="flip-detail-card">翻转卡背</button>' +
+          (canView ? '<button class="btn btn-ghost btn-sm" data-action="gallery-view" data-card="' + card.id + '">全屏鉴赏</button>' :
+            '<button class="btn btn-ghost btn-sm" data-action="flip-detail-card">翻转卡背</button>') +
           (own ? '<button class="btn btn-sm ' + (isMain ? 'btn-gold' : 'btn-primary') + '" data-action="toggle-main" data-card="' + card.id + '">' + (isMain ? '已设为出战主卡 ✓' : '设为出战主卡') + '</button>' : '') +
         '</div>' +
         '<div class="detail-tags-row">' +
@@ -1546,8 +1352,8 @@ function openDetail(cardId, opts = {}) {
         '<div class="detail-name">' + card.name + '<small>' + card.title + '</small></div>' +
         '<div class="detail-stats detail-stats-4">' +
           '<div class="ds-cell"><span>魅力战力</span><b class="gold">' + cardPower(card, star || 1, level, awake) + '</b></div>' +
-          '<div class="ds-cell"><span>等级</span><b>Lv.' + (own ? level : (preview ? 50 : '-')) + '</b></div>' +
-          '<div class="ds-cell"><span>星级</span><b>' + (own ? own.star : (preview ? 5 : '-')) + ' / 5</b></div>' +
+          '<div class="ds-cell"><span>等级</span><b>Lv.' + (own ? level : '-') + '</b></div>' +
+          '<div class="ds-cell"><span>星级</span><b>' + (own ? own.star : '-') + ' / 5</b></div>' +
           '<div class="ds-cell"><span>多余重复</span><b>' + dupes + '</b></div>' +
         '</div>' +
       '</div>' +
@@ -1566,13 +1372,12 @@ function openDetail(cardId, opts = {}) {
     wrap.appendChild(CardView.el(card, {
       size: 'md', interactive: true, idle: true, flippable: true, eager: true,
       stars: star,
-      level: own || preview ? level : null,
+      level: own ? level : null,
       awake,
-      locked: !own && !preview,
+      locked: !own,
       style: '--cw:148px;--fs:12px',
     }));
   }
-  if (own) bumpTask('view', 1);
 }
 
 function toggleFodder(targetId, fodderId) {
@@ -1607,6 +1412,7 @@ function levelUp(cardId, steps = 1) {
   }
   state.starlight -= totalCost;
   own.level = curLv + actualSteps;
+  bumpTask('star', 1);
   save();
   SFX.starup();
   toast(CARD_MAP[cardId].name + ' 升至 Lv.' + own.level + '！', 'good', 'star4');
@@ -1744,7 +1550,7 @@ function claimAchievement(id) {
 }
 
 function taskIcon(id) {
-  return { login: 'home', pull: 'spark', view: 'book', star: 'star4' }[id] || 'task';
+  return { login: 'home', pull: 'spark', battleWin: 'swords', star: 'star4' }[id] || 'task';
 }
 
 function taskRewardHtml(r) {
@@ -1858,259 +1664,6 @@ function renderTask() {
   }
 }
 
-/* ---------------- 12. SHOP ---------------- */
-function shopBanner(o) {
-  return '<div class="shop-banner" style="--sb-bg:' + o.bg + ';--sb-glow:' + o.glow + '">' +
-    '<div class="sb-ico" style="color:' + o.iconColor + '"><svg><use href="#i-' + o.icon + '"/></svg></div>' +
-    '<div class="sb-main">' +
-      '<div class="sb-title">' + o.title + (o.tag ? '<span class="sb-tag">' + o.tag + '</span>' : '') + '</div>' +
-      '<div class="sb-desc">' + o.desc + '</div>' +
-      (o.timer ? '<div class="sb-timer"><i></i><span class="js-limited-timer">' + fmtLeft(state.limitedEndsAt - Date.now()) + '</span></div>' : '') +
-    '</div>' +
-    '<div class="sb-side">' + o.side + '</div>' +
-  '</div>';
-}
-
-function renderShop() {
-  const host = document.getElementById('shop-content');
-  if (!host) return;
-  const now = Date.now();
-  const today = todayStr();
-  const monthlyActive = state.monthly.expireAt > now;
-  const monthlyDays = monthlyActive ? Math.ceil((state.monthly.expireAt - now) / 86400000) : 0;
-  const monthlyClaimed = state.monthly.lastClaim === today;
-  let html = '';
-
-  let mSide;
-  if (!monthlyActive) mSide = '<button class="sb-price" data-action="buy-monthly">¥' + MONTHLY_CARD.rmb + '</button>';
-  else if (monthlyClaimed) mSide = '<span class="sb-price done">今日已领</span>';
-  else mSide = '<button class="sb-price" data-action="claim-monthly">领取</button>';
-  html += shopBanner({
-    bg: 'linear-gradient(120deg,#3a1a5e,#5a1d5e 55%,#8a2b52)',
-    glow: 'rgba(255,209,102,.5)',
-    icon: 'crown', iconColor: '#ffd166', title: '闪耀月卡', tag: '每日领',
-    desc: monthlyActive
-      ? '剩余 ' + monthlyDays + ' 天 · 每日可领 100 钻石 + 星券 ×1'
-      : '立即获得 300 钻石，30 天内每日可领 100 钻石 + 星券 ×1',
-    side: mSide,
-  });
-
-  html += shopBanner({
-    bg: 'linear-gradient(120deg,#141046,#1d1a5c 42%,#0f3a4a)',
-    glow: 'rgba(94,231,255,.45)',
-    icon: 'spark', iconColor: '#7df9ff', title: LIMITED_PACK.name, tag: LIMITED_PACK.tag,
-    desc: LIMITED_PACK.desc,
-    timer: true,
-    side: state.limitedPackBought
-      ? '<span class="sb-price done">已购买</span>'
-      : '<button class="sb-price" data-action="buy-limited">¥' + LIMITED_PACK.rmb + '</button>',
-  });
-
-  html += shopBanner({
-    bg: 'linear-gradient(120deg,#3d1650,#6a1f4e 55%,#8a3324)',
-    glow: 'rgba(255,95,162,.45)',
-    icon: 'gift', iconColor: '#ff9ecb', title: NEWBIE_PACK.name, tag: NEWBIE_PACK.tag,
-    desc: NEWBIE_PACK.desc,
-    side: state.newbiePackBought
-      ? '<span class="sb-price done">已购买</span>'
-      : '<button class="sb-price" data-action="buy-newbie">¥' + NEWBIE_PACK.rmb + '</button>',
-  });
-
-  html += '<div class="shop-sec-title">钻石充值<em>' + (state.firstBuyUsed ? '充值即得钻石' : '首充任意档位双倍钻石') + '</em></div>';
-  html += '<div class="gem-grid">';
-  GEM_PACKS.forEach((p) => {
-    const first = !state.firstBuyUsed;
-    const total = first ? p.gems * 2 + p.bonus : p.gems + p.bonus;
-    html += '<button class="gem-item" data-action="buy-gems" data-pack="' + p.id + '">' +
-      (first ? '<span class="gi-first">首充双倍</span>' : '') +
-      '<span class="gi-ico"><svg><use href="#i-diamond"/></svg></span>' +
-      '<span class="gi-amt">' + fmtNum(total) + '</span>' +
-      '<span class="gi-bonus">' + (p.bonus ? '+' + p.bonus + ' 赠送' : (first ? '首充翻倍' : ' ')) + '</span>' +
-      '<span class="gi-price">¥' + p.rmb + '</span>' +
-    '</button>';
-  });
-  html += '</div>';
-
-  const remGems = FREE_WELFARE.adGems.daily - state.daily.adGems;
-  const remPull = FREE_WELFARE.adPull.daily - state.daily.adPull;
-  html += '<div class="shop-sec-title" id="welfare-sec">免费福利<em>观看激励视频领取 · 每日刷新</em></div>';
-  html += '<div class="welfare-list">' +
-    '<div class="welfare-row">' +
-      '<div class="wf-ico"><svg><use href="#i-play"/></svg></div>' +
-      '<div class="wf-main">' +
-        '<div class="wf-title">看视频领钻石</div>' +
-        '<div class="wf-desc">每次可领 ' + FREE_WELFARE.adGems.gems + ' 钻石，每日 ' + FREE_WELFARE.adGems.daily + ' 次</div>' +
-        '<div class="wf-count">今日已领 <b>' + state.daily.adGems + '</b> / ' + FREE_WELFARE.adGems.daily + '</div>' +
-      '</div>' +
-      '<button class="btn btn-sm ' + (remGems > 0 ? 'btn-primary' : 'btn-done') + '" data-action="ad-gems"' + (remGems > 0 ? '' : ' disabled') + '>' + (remGems > 0 ? '观看视频' : '已领完') + '</button>' +
-    '</div>' +
-    '<div class="welfare-row">' +
-      '<div class="wf-ico" style="color:#ff9ecb;background:linear-gradient(150deg,rgba(255,95,162,.2),rgba(255,179,71,.2));border-color:rgba(255,95,162,.25)"><svg><use href="#i-ticket"/></svg></div>' +
-      '<div class="wf-main">' +
-        '<div class="wf-title">看视频免费单抽</div>' +
-        '<div class="wf-desc">完整观看视频即可免费抽卡 1 次，每日 ' + FREE_WELFARE.adPull.daily + ' 次</div>' +
-        '<div class="wf-count">今日已领 <b>' + state.daily.adPull + '</b> / ' + FREE_WELFARE.adPull.daily + '</div>' +
-      '</div>' +
-      '<button class="btn btn-sm ' + (remPull > 0 ? 'btn-primary' : 'btn-done') + '" data-action="ad-pull"' + (remPull > 0 ? '' : ' disabled') + '>' + (remPull > 0 ? '观看视频' : '已领完') + '</button>' +
-    '</div>' +
-  '</div>';
-
-  host.innerHTML = html;
-}
-
-/* --- simulated payment / ads --- */
-let pendingPay = null;
-
-function simulatePay(title, price, cb) {
-  pendingPay = { title, price, cb };
-  openModal(
-    '<div class="modal-title">模拟支付</div>' +
-    '<div class="modal-sub">网页演示版为模拟支付流程，正式版将接入微信支付</div>' +
-    '<div class="pay-box">' +
-      '<div class="pay-row"><span>商品</span><b>' + title + '</b></div>' +
-      '<div class="pay-row"><span>支付金额</span><b class="pay-amount">¥' + price + '</b></div>' +
-    '</div>' +
-    '<div class="modal-actions">' +
-      '<button class="btn btn-ghost" data-action="close-modal">取消</button>' +
-      '<button class="btn btn-primary" data-action="confirm-pay">确认支付 ¥' + price + '</button>' +
-    '</div>'
-  );
-}
-
-let adTimer = null;
-function simulateAd(title, desc, onDone) {
-  let left = 3;
-  openModal(
-    '<div class="ad-box">' +
-      '<div class="ad-screen">' +
-        '<div class="ad-glow"></div>' +
-        '<svg><use href="#i-play"/></svg>' +
-        '<span class="ad-label">模拟激励视频</span>' +
-      '</div>' +
-      '<div class="modal-title" style="margin-top:16px">' + title + '</div>' +
-      '<div class="modal-sub" style="margin-bottom:10px">' + desc + '</div>' +
-      '<div class="ad-count" id="ad-count">广告播放中 · ' + left + 's</div>' +
-      '<div class="ad-progress"><i id="ad-progress-bar"></i></div>' +
-    '</div>',
-    { closable: false }
-  );
-  if (adTimer) clearInterval(adTimer);
-  adTimer = setInterval(() => {
-    left--;
-    const bar = document.getElementById('ad-progress-bar');
-    const cnt = document.getElementById('ad-count');
-    if (bar) bar.style.width = ((3 - left) / 3 * 100) + '%';
-    if (left <= 0) {
-      clearInterval(adTimer);
-      adTimer = null;
-      closeModal();
-      onDone();
-    } else if (cnt) {
-      cnt.textContent = '广告播放中 · ' + left + 's';
-    }
-  }, 1000);
-}
-
-function buyGemPack(packId) {
-  const p = GEM_PACKS.find((x) => x.id === packId);
-  if (!p) return;
-  const first = !state.firstBuyUsed;
-  const total = first ? p.gems * 2 + p.bonus : p.gems + p.bonus;
-  simulatePay('钻石 ' + fmtNum(total), p.rmb, () => {
-    state.gems += total;
-    if (first) state.firstBuyUsed = true;
-    state.totalSpent += p.rmb;
-    SFX.claim();
-    toast('充值成功：钻石 +' + fmtNum(total), 'good', 'diamond');
-    save();
-    refreshAll();
-  });
-}
-
-function buyMonthly() {
-  if (state.monthly.expireAt > Date.now()) { toast('月卡仍在有效期内', 'info'); return; }
-  simulatePay(MONTHLY_CARD.name + '（30 天）', MONTHLY_CARD.rmb, () => {
-    state.monthly.expireAt = Date.now() + MONTHLY_CARD.days * 86400000;
-    state.monthly.lastClaim = '';
-    state.totalSpent += MONTHLY_CARD.rmb;
-    state.gems += MONTHLY_CARD.instant.gems;
-    SFX.claim();
-    toast('月卡开通成功：钻石 +' + MONTHLY_CARD.instant.gems + '，每日可领奖励', 'good', 'crown');
-    save();
-    refreshAll();
-  });
-}
-
-function claimMonthly() {
-  if (state.monthly.expireAt <= Date.now()) { toast('月卡未开通或已过期', 'warn'); return; }
-  if (state.monthly.lastClaim === todayStr()) { toast('今日月卡奖励已领取', 'info'); return; }
-  state.monthly.lastClaim = todayStr();
-  const parts = grantReward(MONTHLY_CARD.daily);
-  SFX.claim();
-  toast('月卡每日奖励：' + parts.join(' · '), 'good', 'gift');
-  save();
-  refreshAll();
-}
-
-function buyNewbiePack() {
-  if (state.newbiePackBought) return;
-  simulatePay(NEWBIE_PACK.name, NEWBIE_PACK.rmb, () => {
-    state.newbiePackBought = true;
-    state.totalSpent += NEWBIE_PACK.rmb;
-    state.gems += NEWBIE_PACK.items.gems;
-    state.tickets += NEWBIE_PACK.items.tickets;
-    const got = grantRandomSR();
-    SFX.claim();
-    toast('新手礼包：钻石 +300 · 星券 +3 · ' + (got.isNew ? 'SR「' + got.card.name + '」' : 'SR 重复卡 +1'), 'good', 'gift');
-    save();
-    refreshAll();
-  });
-}
-
-function buyLimitedPack() {
-  if (state.limitedPackBought) return;
-  if (Date.now() > state.limitedEndsAt) { toast('限时礼包已结束', 'warn'); return; }
-  simulatePay(LIMITED_PACK.name, LIMITED_PACK.rmb, () => {
-    state.limitedPackBought = true;
-    state.totalSpent += LIMITED_PACK.rmb;
-    state.gems += LIMITED_PACK.items.gems;
-    state.tickets += LIMITED_PACK.items.tickets;
-    state.starlight += LIMITED_PACK.items.starlight;
-    SFX.claim();
-    toast('限定礼包：钻石 +600 · 星券 +10 · 星辉 +150', 'good', 'gift');
-    save();
-    refreshAll();
-  });
-}
-
-function adGems() {
-  const rem = FREE_WELFARE.adGems.daily - state.daily.adGems;
-  if (rem <= 0) { toast('今日钻石福利已领完，明天再来', 'warn'); return; }
-  simulateAd('免费钻石', '观看完激励视频即可领取 ' + FREE_WELFARE.adGems.gems + ' 钻石', () => {
-    state.daily.adGems++;
-    state.gems += FREE_WELFARE.adGems.gems;
-    SFX.claim();
-    toast('钻石 +' + FREE_WELFARE.adGems.gems, 'good', 'diamond');
-    save();
-    refreshAll();
-  });
-}
-
-function adPull() {
-  const rem = FREE_WELFARE.adPull.daily - state.daily.adPull;
-  if (rem <= 0) { toast('今日免费单抽已用完，明天再来', 'warn'); return; }
-  simulateAd('免费单抽', '观看完激励视频即可免费抽卡 1 次', () => {
-    state.daily.adPull++;
-    if (currentPool === 'limited' && Date.now() > state.limitedEndsAt) currentPool = 'standard';
-    const res = applyPlan(rollPlan(currentPool));
-    bumpTask('pull', 1);
-    save();
-    updateResBar();
-    updateDots();
-    playGacha('single', [res], currentPool);
-  });
-}
-
 /* ---------------- 13. MODALS ---------------- */
 const modalState = { open: false, closable: true, onClose: null };
 
@@ -2151,22 +1704,26 @@ function closeModal() {
 }
 
 function openRates() {
+  const odds = drawOdds(state.pity.ssr);
+  const pool = POOLS[currentPool];
   const rows = ['SSR', 'SR', 'R'].map((k) => {
     const r = RARITY[k];
     return '<div class="rate-row">' +
       '<span class="rr-tag" style="background:linear-gradient(120deg,' + r.color2 + ',' + r.color + ');color:#140a20">' + k + '</span>' +
       '<span class="rr-name">' + r.name + '</span>' +
-      '<span class="rr-val">' + r.rate + '%</span>' +
+      '<span class="rr-val">' + (odds[k] * 100).toFixed(2).replace(/\.?0+$/, '') + '%</span>' +
     '</div>';
   }).join('');
   openModal(
     '<div class="modal-title">概率公示</div>' +
-    '<div class="modal-sub">50 抽必出 SSR · 十连保底 SR</div>' +
+    '<div class="modal-sub">下一抽概率 · 单抽和十连共用 SSR 保底</div>' +
     '<div class="rate-table">' + rows + '</div>' +
     '<ul class="rule-list">' +
       '<li>卡池共 ' + CARDS.length + ' 张，含少女、男角色、宠物、妖怪与 Boss。飞入时统一显示普通卡背，翻开后才见稀有度。</li>' +
-      '<li>默认结果以普通 R 卡为主（85%），少数为 SR（13%），较低概率获得 SSR（2%）。</li>' +
+      '<li>基础概率为 R 85%、SR 13%、SSR 2%。上表已计入当前 SSR 保底。</li>' +
       '<li>40 抽起逐步提升 SSR 概率，第 50 抽必出 SSR 彩金流光卡（出 SSR 后重置保底计数）。</li>' +
+      '<li>若十连未出现 SR 或 SSR，其中一张会替换为 SR。常驻与精选共用保底。' +
+        (pool.up ? '当期精选「' + CARD_MAP[pool.up].name + '」占抽到 SSR 时的 50%。' : '同稀有度的卡牌等概率抽取。') + '</li>' +
       '<li>重复获得的卡牌可作为任意主卡升星材料，SR/SSR 同名重复卡更可用于专属觉醒。</li>' +
     '</ul>'
   );
@@ -2228,35 +1785,24 @@ function confirmReset() {
 
 /* ---------------- 14. EVENTS ---------------- */
 function onAction(action, el) {
+  if (action && action.startsWith('gallery-')) {
+    if (modalState.open) closeModal();
+    Gallery.handle(action, el);
+    return;
+  }
   switch (action) {
     case 'settings': openSettings(); break;
     case 'close-modal': closeModal(); break;
     case 'mask-close': if (modalState.closable) closeModal(); break;
     case 'go-shop': closeModal(); go('shop'); break;
+    case 'go-home': closeModal(); go('home'); break;
     case 'go-book': closeModal(); go('book'); break;
     case 'go-battle': closeModal(); go('battle'); break;
     case 'go-gacha': closeModal(); go('gacha'); break;
     case 'go-task': closeModal(); go('task'); break;
-    case 'go-shop-from-modal': closeModal(); go('shop'); break;
     case 'go-signin':
       closeModal(); go('task');
       setTimeout(() => { const p = document.getElementById('signin-panel'); if (p) p.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
-      break;
-    case 'go-freepull':
-      closeModal(); go('shop');
-      setTimeout(() => { const p = document.getElementById('welfare-sec'); if (p) p.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
-      break;
-    case 'go-limited':
-      closeModal(); currentPool = 'limited'; go('gacha'); break;
-    case 'showcase-prev':
-      scIndex = (scIndex + SHOWCASE_IDS.length - 1) % SHOWCASE_IDS.length;
-      SFX.swipe();
-      updateShowcase(); restartShowcaseTimer();
-      break;
-    case 'showcase-next':
-      scIndex = (scIndex + 1) % SHOWCASE_IDS.length;
-      SFX.swipe();
-      updateShowcase(); restartShowcaseTimer();
       break;
     case 'rates': openRates(); break;
     case 'history': openHistory(); break;
@@ -2309,21 +1855,14 @@ function onAction(action, el) {
     case 'claim-task': claimTask(el.dataset.task); break;
     case 'claim-chest': claimChest(); break;
     case 'claim-ach': claimAchievement(el.dataset.ach); break;
-    case 'buy-monthly': buyMonthly(); break;
-    case 'claim-monthly': claimMonthly(); break;
-    case 'buy-newbie': buyNewbiePack(); break;
-    case 'buy-limited': buyLimitedPack(); break;
-    case 'buy-gems': buyGemPack(el.dataset.pack); break;
-    case 'confirm-pay': {
-      const cb = pendingPay && pendingPay.cb;
-      pendingPay = null;
-      closeModal();
-      if (cb) cb();
-      break;
-    }
-    case 'ad-gems': adGems(); break;
-    case 'ad-pull': adPull(); break;
+    case 'journey-starters': Journey.claimStarters(); break;
+    case 'journey-first-win': Journey.claimMilestone('firstWin'); break;
+    case 'journey-milestone': Journey.claimMilestone(el.dataset.goal); break;
+    case 'journey-train': Journey.openTraining(); break;
+    case 'journey-supply': Journey.claimSupply(); break;
+    case 'journey-continue': Battle.selectCampaignNext(); go('battle'); break;
     case 'close-stage': closeStage(); break;
+    case 'skip-gacha': finishGachaReveal(false); break;
     case 'toggle-bgm': {
       state.settings.bgm = state.settings.bgm === false;
       SFX.setBgmEnabled(state.settings.bgm);
@@ -2399,31 +1938,50 @@ function bindEvents() {
 
   const stage = document.getElementById('gacha-stage');
   if (stage) {
+    stage.inert = true;
     stage.addEventListener('click', (e) => {
       if (e.target.closest('[data-action]')) return;
       if (!stageState.active) return;
-      if (stageState.phase === 'spotlight' && stageState.onSpotlightTap) {
-        stageState.onSpotlightTap();
-        return;
-      }
       if (stageState.phase === 'result') closeStage();
       else finishGachaReveal(false);
     });
   }
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && modalState.open && modalState.closable) closeModal();
+    if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return;
+    if (modalState.open && modalState.closable) closeModal();
+    else if (stageState.phase === 'result') closeStage();
+    else if (stageState.active) finishGachaReveal(false);
   });
 }
 
 /* ---------------- 15. TIMERS ---------------- */
 function updateTimers() {
   const left = state.limitedEndsAt - Date.now();
-  const txt = left > 0 ? '剩余 ' + fmtLeft(left) : '限定已结束';
+  const txt = left > 0 ? '下次轮换 ' + fmtLeft(left) : '精选卡池更新中';
   $$('.js-limited-timer').forEach((el) => {
     if (el.closest('.pb-timer') && currentPool !== 'limited') return;
     el.textContent = txt;
   });
+}
+
+function syncFeatured(now = Date.now()) {
+  const week = 7 * 86400000;
+  const pool = POOLS.limited;
+  const prior = pool.up;
+  const index = Number.isInteger(state.featuredIndex) && state.featuredIndex >= 0 ? state.featuredIndex : 0;
+  state.featuredIndex = index % FEATURED_CARDS.length;
+  if (!Number.isFinite(state.limitedEndsAt) || state.limitedEndsAt <= 0) {
+    state.limitedEndsAt = now + week;
+    save();
+  } else if (now >= state.limitedEndsAt) {
+    const elapsed = Math.floor((now - state.limitedEndsAt) / week) + 1;
+    state.featuredIndex = (state.featuredIndex + elapsed) % FEATURED_CARDS.length;
+    state.limitedEndsAt += elapsed * week;
+    save();
+  }
+  pool.up = FEATURED_CARDS[state.featuredIndex];
+  return prior !== pool.up;
 }
 
 function startTimers() {
@@ -2435,9 +1993,9 @@ function startTimers() {
       refreshAll();
       if (currentPage === 'home') toast('新的一天，每日任务已刷新', 'info', 'spark');
     }
+    if (syncFeatured() && (currentPage === 'gacha' || currentPage === 'home')) renderPage(currentPage);
     updateTimers();
   }, 1000);
-  restartShowcaseTimer();
 }
 
 /* ---------------- 16. FAST BOOT & PREWARM ---------------- */
@@ -2448,54 +2006,35 @@ function hideBootLoader() {
   setTimeout(() => loader.remove(), 360);
 }
 
-function prewarmShowcaseAndHideLoader() {
-  const firstUrls = ['assets/webp/ur_guanghui.webp', 'assets/webp/ssr_xinglan.webp', 'assets/webp/ssr_jiguang.webp'];
-  const promises = firstUrls.map((url) => new Promise((resolve) => {
-    const img = new Image();
-    img.onload = resolve;
-    img.onerror = resolve;
-    img.src = url;
+function waitForGalleryArt() {
+  const promises = $$('#gallery-home img').map((img) => new Promise((resolve) => {
+    if (img.complete) resolve();
+    else {
+      img.addEventListener('load', resolve, { once: true });
+      img.addEventListener('error', resolve, { once: true });
+    }
   }));
   const timeout = new Promise((resolve) => setTimeout(resolve, 1100));
-  Promise.race([Promise.all(promises), timeout]).then(() => {
-    hideBootLoader();
-    // Preload remaining WebP cards lazily during idle time
-    const rest = CARDS.filter((c) => c.img && c.img.indexOf('assets/webp/') === 0 && !firstUrls.includes(c.img));
-    const loadRest = () => {
-      rest.forEach((c, idx) => {
-        setTimeout(() => { const im = new Image(); im.src = c.img; }, idx * 90);
-      });
-    };
-    if (window.requestIdleCallback) window.requestIdleCallback(loadRest, { timeout: 2000 });
-    else setTimeout(loadRest, 900);
-  });
+  Promise.race([Promise.all(promises), timeout]).then(hideBootLoader);
 }
 
 /* ---------------- 17. INIT ---------------- */
 function init() {
-  const loaded = loadState();
-  hadSave = !!loaded;
-  state = loaded || defaultState();
-  if (!state.limitedEndsAt) state.limitedEndsAt = Date.now() + 3 * 86400000;
+  state = loadState() || defaultState();
   if (!state.settings) state.settings = { sound: true, bgm: true };
   if (!state.battle) state.battle = (typeof defaultBattleSave === 'function' ? defaultBattleSave() : { cleared: {}, claimed: {}, current: null, wins: 0, losses: 0, history: [] });
   ensureDaily();
+  syncFeatured();
 
   SFX.setEnabled(state.settings.sound !== false);
   SFX.setBgmEnabled(state.settings.bgm !== false);
 
   Fx.initBg();
-  buildShowcase();
-  buildNotice();
   bindEvents();
   if (typeof Battle !== 'undefined' && Battle.init) Battle.init();
   refreshAll();
   startTimers();
-  prewarmShowcaseAndHideLoader();
-
-  if (!hadSave) {
-    setTimeout(() => toast('欢迎来到闪光宝贝！新手首次十连免费', 'good', 'spark'), 750);
-  }
+  waitForGalleryArt();
 }
 
 if (document.readyState === 'loading') {

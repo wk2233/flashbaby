@@ -1044,6 +1044,50 @@
 .bt-result-card.lose .bt-result-rewards{ display:none; }
 .bt-result-actions{ display:flex; gap:9px; margin-top:16px; }
 
+.bt-ch-supply, .bt-threat {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:8px;
+}
+.bt-ch-supply {
+  justify-content:space-between;
+  padding:12px;
+  border:1px solid rgba(255,211,121,.35);
+  border-radius:14px;
+  color:#ffe3a3;
+  background:rgba(255,191,76,.09);
+}
+.bt-ch-supply .bt-btn { min-height:44px; }
+.bt-threat { margin:8px 0; font-size:12px; color:#e0dcf8; }
+.bt-threat b { color:#ffe0a1; }
+.bt-threat span {
+  padding:4px 8px;
+  border-radius:8px;
+  background:rgba(128,113,220,.16);
+}
+.bt-star-guide { font-size:12px; color:#ffda87; margin:6px 0; }
+.bt-result-stars { color:#ffd476; font-size:26px; letter-spacing:4px; }
+.bt-enemy-intent {
+  position:absolute;
+  bottom:6px;
+  left:50%;
+  transform:translateX(-50%);
+  z-index:2;
+  width:max-content;
+  max-width:95%;
+  padding:4px 8px;
+  border-radius:8px;
+  color:#ffd4a3;
+  background:rgba(36,19,43,.8);
+  font-size:11px;
+  text-align:center;
+  pointer-events:none;
+}
+.bt-chessboard { position:relative; }
+.bt-result-actions { flex-wrap:wrap; }
+.bt-result-actions .bt-btn { min-height:44px; }
+
 /* COMPACT MOBILE HEIGHT / NARROW WIDTH RESPONSIVE */
 @media (max-width:385px){
   .bt-enemy-row[data-count="1"] .bt-enemy-card{ width:108px; }
@@ -1080,4 +1124,36 @@
   .bt-player-cards[data-count="3"] .bt-ally-slot .card{ --cw: 100px; }
   .bt-player-cards[data-count="4"] .bt-ally-slot .card{ --cw: 82px; }
   .bt-player-cards[data-count="5"] .bt-ally-slot .card{ --cw: 66px; }
+}
+.bt-enemy-card {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.bt-enemy-card .be-frame,
+.bt-enemy-card .be-hp-bar,
+.bt-enemy-card .be-hp-fill {
+  display: block;
+}
+
+.bt-enemy-card.is-target .be-frame,
+.bt-enemy-card:focus-visible .be-frame {
+  outline: 2px solid #f2d59d;
+  outline-offset: 2px;
+}
+
+.bt-threat strong {
+  color: #f7d38f;
+  font-size: 12px;
+}
+
+.bt-result-stats {
+  min-height: 44px;
+  margin-top: 4px;
+  align-self: center;
 }

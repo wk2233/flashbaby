@@ -2,18 +2,20 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-<meta name="theme-color" content="#07051a" />
-<meta name="apple-mobile-web-app-capable" content="yes" />
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#101627" />
 <title>闪光宝贝 · SHINING BABIES</title>
-<link rel="preload" as="image" href="assets/webp/ur_guanghui.webp" />
-<link rel="preload" as="image" href="assets/webp/ssr_xinglan.webp" />
-<link rel="preload" as="image" href="assets/webp/ssr_jiguang.webp" />
+<link rel="preload" as="image" href="assets/cards/generated/beauty_feitian.jpg" />
+<link rel="preload" as="image" href="assets/cards/generated/pet_qinglin.jpg" />
+<link rel="preload" as="image" href="assets/summon/closeup.webp" />
+<link rel="preload" as="image" href="assets/summon/sky.webp" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23ff5fa2'/%3E%3Cstop offset='1' stop-color='%235e7bff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='9' fill='url(%23g)'/%3E%3Cpath d='M16 6l3.1 6.6 7 1-5.1 5.1 1.2 7.2-6.2-3.4-6.2 3.4 1.2-7.2-5.1-5.1 7-1z' fill='%23fff'/%3E%3C/svg%3E" />
 <link rel="stylesheet" href="css/main.css" />
 <link rel="stylesheet" href="css/cards.css" />
 <link rel="stylesheet" href="css/battle.css" />
+<link rel="stylesheet" href="css/journey.css" />
+<link rel="stylesheet" href="css/gallery.css" />
+<link rel="stylesheet" href="css/gacha-cinematic.css" />
 </head>
 <body>
 
@@ -120,6 +122,7 @@
   <header class="topbar">
     <button class="brand" data-action="settings" aria-label="设置">
       <span class="brand-star"><svg><use href="#i-star4"/></svg></span>
+        <span class="brand-name">闪光宝贝</span>
     </button>
     <div class="res-bar">
       <button class="res-pill" data-action="go-shop" data-focus="gems" title="钻石">
@@ -145,77 +148,18 @@
   <!-- PAGES -->
   <main id="pages">
 
-    <!-- ============ HOME (一屏紧凑自适应) ============ -->
+    <!-- ============ HOME ============ -->
     <section class="page active" id="page-home">
-      <div class="hero">
-        <div class="home-stage">
-          <div class="starfield" aria-hidden="true"></div>
-          <aside class="home-side left">
-            <button class="side-btn" data-action="go-freepull">
-              <span class="qb-ico"><svg><use href="#i-ticket"/></svg></span>
-              <b>免费单抽</b>
-              <em id="quick-freepull-sub">剩余 2 次</em>
-              <i class="red-dot" id="dot-freepull"></i>
-            </button>
-            <button class="side-btn" data-action="go-task">
-              <span class="qb-ico"><svg><use href="#i-task"/></svg></span>
-              <b>每日任务</b>
-              <em>领奖励</em>
-            </button>
-          </aside>
-
-          <div class="showcase" id="home-showcase">
-            <div class="showcase-stage" id="showcase-stage"></div>
-            <button class="showcase-nav prev" data-action="showcase-prev" aria-label="上一张"><svg><use href="#i-chevron"/></svg></button>
-            <button class="showcase-nav next" data-action="showcase-next" aria-label="下一张"><svg><use href="#i-chevron"/></svg></button>
-            <div class="showcase-dots" id="showcase-dots"></div>
+      <div id="gallery-home"></div>
+      <div class="home-bottom-stack">
+        <div id="journey-panel"></div>
+        <div class="profile-strip glass">
+          <div class="profile-top">
+            <span class="title-chip"><svg><use href="#i-crown"/></svg><span id="home-title">初来乍到</span></span>
+            <span class="power-now">闪耀值 <b id="home-power">0</b></span>
           </div>
-
-          <aside class="home-side right">
-            <button class="side-btn" data-action="go-signin">
-              <span class="qb-ico"><svg><use href="#i-gift"/></svg></span>
-              <b>每日签到</b>
-              <em id="quick-signin-sub">今日可领</em>
-              <i class="red-dot" id="dot-signin"></i>
-            </button>
-            <button class="side-btn" data-action="go-limited">
-              <span class="qb-ico"><svg><use href="#i-spark"/></svg></span>
-              <b>限定卡池</b>
-              <em id="quick-limited-sub">极光 UP 中</em>
-              <i class="red-dot dot-pulse"></i>
-            </button>
-          </aside>
-        </div>
-
-        <div class="home-bottom-stack">
-          <div class="profile-strip glass">
-            <div class="profile-top">
-              <span class="title-chip"><svg><use href="#i-crown"/></svg><span id="home-title">初来乍到</span></span>
-              <span class="power-now">闪耀值 <b id="home-power">0</b></span>
-            </div>
-            <div class="power-bar"><i id="home-power-bar"></i></div>
-            <div class="power-next" id="home-power-next">距下一称号还差 600</div>
-          </div>
-
-          <div class="hero-actions">
-            <button class="hero-action action-gacha action-side" data-action="go-book">
-              <span class="ha-icon"><svg><use href="#i-book"/></svg></span>
-              <span class="ha-copy"><b>卡集</b><em>养成图鉴</em></span>
-            </button>
-            <button class="hero-action action-gacha action-main" data-action="go-battle">
-              <span class="ha-icon"><svg><use href="#i-swords"/></svg></span>
-              <span class="ha-copy"><b>星光对决</b><em>上阵只增不减</em></span>
-            </button>
-            <button class="hero-action action-gacha" data-action="go-gacha">
-              <span class="ha-icon"><svg><use href="#i-spark"/></svg></span>
-              <span class="ha-copy"><b>卡池抽卡</b><em>50抽必得 SSR</em></span>
-            </button>
-          </div>
-
-          <div class="notice">
-            <span class="notice-tag">公告</span>
-            <div class="notice-viewport"><div class="notice-track" id="notice-track"></div></div>
-          </div>
+          <div class="power-bar"><i id="home-power-bar"></i></div>
+          <div class="power-next" id="home-power-next"></div>
         </div>
       </div>
     </section>
@@ -226,7 +170,7 @@
         <div class="gacha-top-row">
           <div class="pool-switch" id="pool-switch">
             <button class="pool-tab active" data-pool="standard">星辉常驻</button>
-            <button class="pool-tab" data-pool="limited">月华限定<span class="tab-badge">UP</span></button>
+            <button class="pool-tab" data-pool="limited">星轨精选<span class="tab-badge">UP</span></button>
             <i class="pool-indicator" id="pool-indicator"></i>
           </div>
           <div class="pool-links">
@@ -265,6 +209,8 @@
         <p>重复卡可用于升星 · SR/SSR 同卡可觉醒 · 出战主卡随关卡上限增加</p>
       </div>
 
+      <div id="gallery-book"></div>
+
       <div class="book-stats glass">
         <div class="bs-main">
           <div class="bs-ring" id="book-ring">
@@ -289,6 +235,7 @@
         <h2>每日任务</h2>
         <p>每天都有新的闪耀</p>
       </div>
+      <div id="journey-goals"></div>
       <div id="signin-panel"></div>
       <div id="daily-panel"></div>
       <div id="achieve-panel"></div>
@@ -297,8 +244,8 @@
     <!-- ============ SHOP ============ -->
     <section class="page" id="page-shop">
       <div class="page-head compact">
-        <h2>闪耀商城</h2>
-        <p>让闪耀更进一步</p>
+        <h2>每日补给</h2>
+        <p>领取每日资源并查看本地存档</p>
       </div>
       <div id="shop-content"></div>
       <div class="shop-foot">
@@ -332,7 +279,7 @@
         <span class="tab-gacha-ico"><svg><use href="#i-spark"/></svg></span>
         <span>卡池</span>
       </button>
-      <button class="tab" data-page="shop"><svg><use href="#i-shop"/></svg><span>商城</span></button>
+      <button class="tab" data-page="shop"><svg><use href="#i-shop"/></svg><span>补给</span></button>
     </div>
   </nav>
 </div>
@@ -349,18 +296,16 @@
   <div class="gs-flash"></div>
   <div class="gs-particles"><canvas id="gs-canvas"></canvas></div>
   <div class="gs-flight" id="gs-flight" hidden>
-    <div class="gs-flight-stars" id="gs-flight-stars"></div>
-    <div class="gs-meteor"></div>
-    <div class="gs-flight-caption">流星降临</div>
+    <canvas id="gs-flight-canvas" aria-hidden="true"></canvas>
   </div>
-  <div class="gs-spotlight" id="gs-spotlight" hidden>
-    <div class="gs-spot-card" id="gs-spot-card"></div>
-    <div class="gs-spot-copy">
-      <div class="gs-spot-rarity" id="gs-spot-rarity"></div>
-      <div class="gs-spot-name" id="gs-spot-name"></div>
-      <div class="gs-spot-tip">轻触屏幕，继续翻开</div>
-    </div>
+  <div class="gs-gallery-title" aria-hidden="true">
+    <span>SHINING RESONANCE</span><b>星辉共鸣结果</b>
   </div>
+  <div class="gs-focus" id="gs-focus" aria-hidden="true" hidden>
+    <div class="gs-focus-photo"></div>
+    <div class="gs-focus-name"></div>
+  </div>
+  <button class="gs-skip" id="gs-skip" type="button" data-action="skip-gacha" hidden>跳过演出</button>
   <div class="gs-content" id="gs-content"></div>
   <div class="gs-hint" id="gs-hint">轻触跳过</div>
 </div>
@@ -373,7 +318,10 @@
 <script src="js/audio.js"></script>
 <script src="js/cards.js"></script>
 <script src="js/battle-data.js"></script>
+<script src="js/meteor-flight.js"></script>
 <script src="js/game.js"></script>
 <script src="js/battle.js"></script>
+<script src="js/journey.js"></script>
+<script src="js/gallery.js"></script>
 </body>
 </html>

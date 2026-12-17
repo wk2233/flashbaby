@@ -87,6 +87,7 @@ const BATTLE = {
   energyStart: 30,
   energyPerCard: 15,
   maxTeamSize: 5,
+  rating: { hpRatio: 0.6, turns: 5 },
 };
 
 /* ---------------- player active skills ---------------- */
@@ -457,11 +458,13 @@ const CHAPTERS = [
       {
         id: 'c1_s4', chapterId: 'ch1', num: '1-4', name: '晨钟主祭坛', rank: '3v3 · BOSS',
         isBossStage: true,
+        tactic: { unit: 'boss_bell_warden', start: 1, every: 3, name: '丧钟重击', multiplier: 1.4, hint: '守钟圣徒首回合及之后每隔 3 回合施放丧钟重击。提前积攒护盾。' },
+        rating: { hpRatio: 0.75, turns: 2 },
         allySlots: 3, format: '3v3',
         lore: '圣殿深处主祭坛！守钟圣徒阿撒托率领两尊石像侍从出战，开启 3v3 全员对决！',
         enemies: [
           { unit: 'stone_acolyte', hp: 185, atk: 14 },
-          { unit: 'boss_bell_warden', hp: 390, atk: 22 },
+          { unit: 'boss_bell_warden', hp: 660, atk: 28 },
           { unit: 'stone_acolyte', hp: 185, atk: 14 },
         ],
         dialogues: [
@@ -531,11 +534,13 @@ const CHAPTERS = [
       {
         id: 'c2_s4', chapterId: 'ch2', num: '2-4', name: '晦月忏悔堂', rank: '4v3 · BOSS',
         isBossStage: true,
+        tactic: { unit: 'boss_moon_archbishop', start: 1, every: 2, name: '晦月颂歌', heal: 0.08, hint: '大司祭在奇数回合为生命比例最低的敌人回复 8% 生命。轻触敌卡可切换集火。' },
+        rating: { hpRatio: 0.8, turns: 3 },
         allySlots: 4, format: '4v3',
         lore: '晦月修道院核心圣所。大司祭塞勒涅与两具诵诗幽影镇守月蚀教座。',
         enemies: [
           { unit: 'choir_phantom', hp: 245, atk: 20 },
-          { unit: 'boss_moon_archbishop', hp: 560, atk: 28 },
+          { unit: 'boss_moon_archbishop', hp: 1120, atk: 43 },
           { unit: 'choir_phantom', hp: 245, atk: 20 },
         ],
         dialogues: [
@@ -605,12 +610,14 @@ const CHAPTERS = [
       {
         id: 'c3_s4', chapterId: 'ch3', num: '3-4', name: '终末圣座', rank: '5v3 · 终极BOSS',
         isBossStage: true,
+        tactic: { unit: 'boss_fallen_seraph', every: 2, name: '裂盾启示', pierce: 0.5, hint: '炽天使在偶数回合施放裂盾启示，一半伤害穿透护盾。注意保留治疗技能。' },
+        rating: { hpRatio: 0.8, turns: 3 },
         allySlots: 5, format: '5v3',
         lore: '穹顶神域至高祭坛！六翼炽天使梅塔特隆率领双翼蚀翼小天使，降下最终启示试炼。',
         enemies: [
-          { unit: 'eclipse_cherub', hp: 350, atk: 25 },
-          { unit: 'boss_fallen_seraph', hp: 880, atk: 34 },
-          { unit: 'eclipse_cherub', hp: 350, atk: 25 },
+          { unit: 'eclipse_cherub', hp: 490, atk: 30 },
+          { unit: 'boss_fallen_seraph', hp: 1900, atk: 62 },
+          { unit: 'eclipse_cherub', hp: 490, atk: 30 },
         ],
         dialogues: [
           { side: 'enemy', speaker: '梅塔特隆', title: '终末炽天使 · BOSS', text: '“甚好！蚀翼侍从，展开天穹光翼！让世间见证流光与圣火交锋的奇迹！”' },
@@ -681,12 +688,14 @@ const CHAPTERS = [
       {
         id: 'c4_s4', chapterId: 'ch4', num: '4-4', name: '熔核神座', rank: '5v3 · BOSS',
         isBossStage: true,
+        tactic: { unit: 'boss_ronghe', every: 2, under: 0.5, name: '熔核暴走', multiplier: 1.35, hint: '熔核龙王在偶数回合或生命减半后攻击提升 35%。留住合击，在它暴走后尽快收尾。' },
+        rating: { hpRatio: 0.85, turns: 3 },
         allySlots: 5, format: '5v3',
-        lore: '熔核龙王坐镇中央，霜骸巨像与深渊祀主分守两侧。这是新卡 Boss 的数值关。',
+        lore: '熔核龙王坐镇中央，霜骸巨像与深渊祀主分守两侧。封住熔核，便能平息圣域最后一次暴动。',
         enemies: [
-          { unit: 'boss_shuanghai', hp: 640, atk: 32 },
-          { unit: 'boss_ronghe', hp: 1080, atk: 42 },
-          { unit: 'boss_shenyuan', hp: 680, atk: 33 },
+          { unit: 'boss_shuanghai', hp: 950, atk: 46 },
+          { unit: 'boss_ronghe', hp: 2600, atk: 80 },
+          { unit: 'boss_shenyuan', hp: 990, atk: 47 },
         ],
         dialogues: [
           { side: 'enemy', speaker: '熔核龙王', title: '火山灾厄 · BOSS', text: '“冰与潮水都站在我身边。五张卡，够不够把这座神座点亮？”' },
@@ -701,10 +710,18 @@ const CHAPTERS = [
 
 const STAGES = CHAPTERS.reduce((acc, ch) => acc.concat(ch.stages), []);
 
+const CHAPTER_SUPPLIES = {
+  ch1: { starlight: 150, tickets: 1 },
+  ch2: { starlight: 220, tickets: 2 },
+  ch3: { starlight: 300, tickets: 2 },
+  ch4: { starlight: 400, tickets: 3 },
+};
+
 /* ---------------- battle state defaults ---------------- */
 function defaultBattleSave() {
   return {
     cleared: {},
+    stars: {},
     claimed: {},
     current: null,
     wins: 0,
