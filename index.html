@@ -5,17 +5,24 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#101627" />
 <title>闪光宝贝 · SHINING BABIES</title>
-<link rel="preload" as="image" href="assets/cards/generated/beauty_feitian.jpg" />
-<link rel="preload" as="image" href="assets/cards/generated/pet_qinglin.jpg" />
-<link rel="preload" as="image" href="assets/summon/closeup.webp" />
-<link rel="preload" as="image" href="assets/summon/sky.webp" />
+<link rel="preload" as="image" href="assets/webp/generated/beauty_feitian.webp" />
+<link rel="preload" as="image" href="assets/webp/generated/pet_qinglin.webp" />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23ff5fa2'/%3E%3Cstop offset='1' stop-color='%235e7bff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='9' fill='url(%23g)'/%3E%3Cpath d='M16 6l3.1 6.6 7 1-5.1 5.1 1.2 7.2-6.2-3.4-6.2 3.4 1.2-7.2-5.1-5.1 7-1z' fill='%23fff'/%3E%3C/svg%3E" />
 <link rel="stylesheet" href="css/main.css" />
 <link rel="stylesheet" href="css/cards.css" />
 <link rel="stylesheet" href="css/battle.css" />
+<link rel="stylesheet" href="css/campaign-atlas.css" />
 <link rel="stylesheet" href="css/journey.css" />
 <link rel="stylesheet" href="css/gallery.css" />
 <link rel="stylesheet" href="css/gacha-cinematic.css" />
+<link rel="stylesheet" href="css/battle-dialogue.css" />
+<link rel="stylesheet" href="css/battle-tactics.css?v=20261218-ui2" />
+<link rel="stylesheet" href="css/ui-system.css?v=20261218-ui2" />
+<link rel="stylesheet" href="css/home-portrait.css?v=20261218-lobby4" />
+<link rel="stylesheet" href="css/atlas-portrait.css" />
+<link rel="stylesheet" href="css/rewarded-demo.css" />
+<link rel="stylesheet" href="css/battle-portrait.css?v=20261218-ui4" />
+<link rel="stylesheet" href="css/task-refine.css?v=20261218-ui5" />
 </head>
 <body>
 
@@ -196,8 +203,8 @@
         </div>
 
         <div class="pool-strip-wrap">
-          <div class="section-label compact"><span>卡池全览</span><em id="pool-count-label">全卡 · 少女/男角/宠物/妖怪/Boss</em></div>
-          <div class="pool-cards" id="pool-cards"></div>
+          <div class="section-label compact"><span>卡池全览</span><em id="pool-count-label">左右滑动查看更多</em></div>
+          <div class="pool-cards" id="pool-cards" role="region" aria-label="卡池卡牌，左右滚动查看更多" tabindex="0"></div>
         </div>
       </div>
     </section>
@@ -232,13 +239,19 @@
     <!-- ============ TASK ============ -->
     <section class="page" id="page-task">
       <div class="page-head compact">
-        <h2>每日任务</h2>
-        <p>每天都有新的闪耀</p>
+        <h2>任务日志</h2>
+        <p>查看进度，领取奖励</p>
       </div>
-      <div id="journey-goals"></div>
-      <div id="signin-panel"></div>
+      <div class="task-segments" aria-label="任务分类">
+        <button data-action="task-section" data-section="daily" aria-pressed="true">每日 <small id="task-count-daily"></small></button>
+        <button data-action="task-section" data-section="goals" aria-pressed="false">里程碑 <small id="task-count-goals"></small></button>
+        <button data-action="task-section" data-section="signin" aria-pressed="false">签到 <small id="task-count-signin"></small></button>
+        <button data-action="task-section" data-section="achieve" aria-pressed="false">成就 <small id="task-count-achieve"></small></button>
+      </div>
       <div id="daily-panel"></div>
-      <div id="achieve-panel"></div>
+      <div id="journey-goals" hidden></div>
+      <div id="signin-panel" hidden></div>
+      <div id="achieve-panel" hidden></div>
     </section>
 
     <!-- ============ SHOP ============ -->
@@ -299,15 +312,17 @@
     <canvas id="gs-flight-canvas" aria-hidden="true"></canvas>
   </div>
   <div class="gs-gallery-title" aria-hidden="true">
-    <span>SHINING RESONANCE</span><b>星辉共鸣结果</b>
+    <span>STELLAR RESONANCE</span><b id="gs-title">星辉共鸣</b>
   </div>
   <div class="gs-focus" id="gs-focus" aria-hidden="true" hidden>
+    <div class="gs-focus-rays"></div>
+    <div class="gs-focus-orbit"></div>
     <div class="gs-focus-photo"></div>
     <div class="gs-focus-name"></div>
   </div>
   <button class="gs-skip" id="gs-skip" type="button" data-action="skip-gacha" hidden>跳过演出</button>
   <div class="gs-content" id="gs-content"></div>
-  <div class="gs-hint" id="gs-hint">轻触跳过</div>
+  <div class="gs-hint" id="gs-hint">星盘正在汇聚星辉</div>
 </div>
 
 <!-- ===== TOAST ===== -->
@@ -318,10 +333,14 @@
 <script src="js/audio.js"></script>
 <script src="js/cards.js"></script>
 <script src="js/battle-data.js"></script>
+<script src="js/battle-buffs.js"></script>
+<script src="js/campaign-rules.js"></script>
+<script src="js/campaign-atlas.js"></script>
 <script src="js/meteor-flight.js"></script>
-<script src="js/game.js"></script>
-<script src="js/battle.js"></script>
-<script src="js/journey.js"></script>
-<script src="js/gallery.js"></script>
+<script src="js/game.js?v=20261218-lobby2"></script>
+<script src="js/battle.js?v=20261218-lobby2"></script>
+<script src="js/journey.js?v=20261218-lobby2"></script>
+<script src="js/gallery.js?v=20261218-lobby4"></script>
+<script src="js/rewarded-demo.js"></script>
 </body>
 </html>

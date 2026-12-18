@@ -391,7 +391,7 @@ const ENEMY_UNITS = {
   const [id, name, title, isBoss, el, skillName] = row;
   ENEMY_UNITS[id] = {
     id, name, title, isBoss, el, skillName,
-    img: 'assets/cards/generated/' + id + '.jpg',
+    img: 'assets/webp/generated/' + id + '.webp',
     motif: 'card',
   };
 });
@@ -428,6 +428,8 @@ const CHAPTERS = [
       },
       {
         id: 'c1_s2', chapterId: 'ch1', num: '1-2', name: '彩窗回廊', rank: '2v1 协战',
+        encounterTactics: [{ unit: 'candle_elder', start: 2, every: 3, name: '炽炎烛礼', multiplier: 1.3,
+          hint: '炽烛灵长从第 2 回合起每隔 3 回合重击，伤害提高 30%。' }],
         allySlots: 2, format: '2v1',
         lore: '彩色玻璃窗前的炽烛灵长比普通小妖更为强韧，可上阵 2 张卡牌协同迎战！',
         enemies: [
@@ -459,7 +461,7 @@ const CHAPTERS = [
         id: 'c1_s4', chapterId: 'ch1', num: '1-4', name: '晨钟主祭坛', rank: '3v3 · BOSS',
         isBossStage: true,
         tactic: { unit: 'boss_bell_warden', start: 1, every: 3, name: '丧钟重击', multiplier: 1.4, hint: '守钟圣徒首回合及之后每隔 3 回合施放丧钟重击。提前积攒护盾。' },
-        rating: { hpRatio: 0.75, turns: 2 },
+        rating: { hpRatio: 0.75, turns: 3 },
         allySlots: 3, format: '3v3',
         lore: '圣殿深处主祭坛！守钟圣徒阿撒托率领两尊石像侍从出战，开启 3v3 全员对决！',
         enemies: [
@@ -503,6 +505,8 @@ const CHAPTERS = [
       },
       {
         id: 'c2_s2', chapterId: 'ch2', num: '2-2', name: '静默修道廊', rank: '3v2 突破',
+        encounterTactics: [{ unit: 'censor_crow', start: 2, every: 2, name: '暗鸦穿袭', pierce: 0.25,
+          hint: '香炉暗鸦在偶数回合攻击时穿透 25% 伤害的护盾。' }],
         allySlots: 3, format: '3v2',
         lore: '苦修长廊首次开放 3 人编队，集中火力迅速击穿两只精锐荆棘悔灵。',
         enemies: [
@@ -594,6 +598,8 @@ const CHAPTERS = [
       },
       {
         id: 'c3_s3', chapterId: 'ch3', num: '3-3', name: '启示石碑林', rank: '5v3 秘林',
+        encounterTactics: [{ unit: 'seal_keeper', start: 2, every: 2, name: '七印石盾', shield: 0.08, supportOnly: true,
+          hint: '七印石卫在偶数回合为自身生成最大生命 8% 的护盾，当回合停止攻击。' }],
         allySlots: 5, format: '5v3',
         lore: '古老七印石卫齐聚石碑林，等待真正能读懂启示的持灯人。',
         enemies: [
@@ -656,6 +662,8 @@ const CHAPTERS = [
       },
       {
         id: 'c4_s2', chapterId: 'ch4', num: '4-2', name: '荷塘鬼市', rank: '5v3 妖怪',
+        encounterTactics: [{ unit: 'yokai_huashu', start: 1, every: 2, name: '花树回春', heal: 0.06, supportOnly: true,
+          hint: '花树妖在奇数回合为生命比例最低的敌人回复其最大生命 6%，当回合停止攻击。' }],
         allySlots: 5, format: '5v3',
         lore: '河童、花树妖与僵尸按防御、治疗、攻击三种数值夹击，上阵数不会比上一关少。',
         enemies: [
@@ -710,6 +718,50 @@ const CHAPTERS = [
 
 const STAGES = CHAPTERS.reduce((acc, ch) => acc.concat(ch.stages), []);
 
+const STAGE_TIPS = {
+  c1_s1: '先选择强攻，观察圣能增长，尝试预约一次圣能技能。',
+  c1_s2: '炽烛灵长从第 2 回合起每隔 3 回合重击，提前准备守势。',
+  c1_s3: '切换集火目标，先击倒一只音魅可减少敌方行动。',
+  c1_s4: '留意丧钟重击周期，必要时守势防御，也可先清理石像侍从。',
+  c2_s1: '先集火一只悔灵，偶数回合的寒潮可用护盾抵挡。',
+  c2_s2: '香炉暗鸦偶数回合穿盾 25%，可优先集火暗鸦。',
+  c2_s3: '敌人较多时可预约群攻，偶数回合留意寒潮伤害。',
+  c2_s4: '大司祭会治疗受伤敌人，集中输出并留意寒潮。',
+  c3_s1: '用克制星相的伙伴出手，可额外回复圣能。',
+  c3_s2: '利用克制触发七印共鸣，敌人较多时考虑群攻。',
+  c3_s3: '石卫偶数回合给自己加 8% 最大生命护盾，集中输出逐一击破。',
+  c3_s4: '裂盾启示可穿透护盾，提前集火首领并保留治疗圣能。',
+  c4_s1: '第三回合敌方攻击增强，尽量提前减少敌人数。',
+  c4_s2: '花树妖奇数回合治疗最低生命比例敌人，可优先集火花树妖。',
+  c4_s3: '优先集火威胁较高的目标，第三回合注意守势。',
+  c4_s4: '熔核龙王半血后会暴走，留好圣能并准备守势。',
+};
+
+const CHAPTER_STAR_REWARDS = [
+  { stars: 6, reward: { starlight: 60, tickets: 1 } },
+  { stars: 9, reward: { starlight: 100, tickets: 1 } },
+  { stars: 12, reward: { starlight: 120, tickets: 2 } },
+];
+
+const EncounterTactics = {
+  activeFor(stage, unitId, turn, hpRatio) {
+    const tactics = [...(stage.encounterTactics || []), ...(stage.tactic ? [stage.tactic] : [])];
+    return tactics.find((tactic) => {
+      if (tactic.unit !== unitId) return false;
+      const start = tactic.start || tactic.every;
+      const cycle = tactic.every && turn >= start && (turn - start) % tactic.every === 0;
+      return cycle || (tactic.under && hpRatio <= tactic.under);
+    }) || null;
+  },
+  absorbDamage(enemy, damage) {
+    const absorbed = Math.min(enemy.shield || 0, damage);
+    enemy.shield = (enemy.shield || 0) - absorbed;
+    const dealt = damage - absorbed;
+    enemy.hp = Math.max(0, enemy.hp - dealt);
+    return { absorbed, dealt };
+  },
+};
+
 const CHAPTER_SUPPLIES = {
   ch1: { starlight: 150, tickets: 1 },
   ch2: { starlight: 220, tickets: 2 },
@@ -722,6 +774,7 @@ function defaultBattleSave() {
   return {
     cleared: {},
     stars: {},
+    starClaims: {},
     claimed: {},
     current: null,
     wins: 0,

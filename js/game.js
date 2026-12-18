@@ -12,11 +12,6 @@ const pad2 = (n) => String(n).padStart(2, '0');
 function todayStr(d = new Date()) {
   return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
 }
-function yesterdayStr() {
-  const d = new Date();
-  d.setDate(d.getDate() - 1);
-  return todayStr(d);
-}
 function fmtNum(n) { return Number(n || 0).toLocaleString('en-US'); }
 function fmtLeft(ms) {
   if (ms <= 0) return '已结束';
@@ -92,6 +87,7 @@ function migrateState(s) {
   s.mainDeck = s.mainDeck.filter((id) => s.owned && s.owned[id] && CARD_MAP[id]).slice(0, (typeof BATTLE !== 'undefined' ? BATTLE.maxTeamSize : 5));
   if (!s.journey || typeof s.journey !== 'object') s.journey = {};
   if (!s.journey.claimed || typeof s.journey.claimed !== 'object') s.journey.claimed = {};
+  if (!s.signin || typeof s.signin !== 'object') s.signin = { last: '', day: 0 };
   if (s.daily && typeof s.daily.freePullUsed !== 'boolean') s.daily.freePullUsed = s.daily.adPull > 0;
   s.gallery = Gallery.migrate(s.gallery);
   s.v = 5;
@@ -175,14 +171,11 @@ function currentTitle() {
 
 function signinState() {
   const today = todayStr();
-  const y = yesterdayStr();
   const last = state.signin.last;
-  if (last === today) return { todayDay: state.signin.day, claimedUpTo: state.signin.day, can: false };
-  if (last === y) {
-    const d = (state.signin.day % 7) + 1;
-    return { todayDay: d, claimedUpTo: d - 1, can: true };
-  }
-  return { todayDay: 1, claimedUpTo: 0, can: true };
+  const day = Math.max(0, Math.min(7, Number(state.signin.day) || 0));
+  if (last === today) return { todayDay: day, claimedUpTo: day, can: false };
+  const next = (day % 7) + 1;
+  return { todayDay: next, claimedUpTo: next - 1, can: true };
 }
 
 function activityPoints() {
@@ -617,9 +610,9 @@ function setGachaHint(text) {
 
 function rarityColors(r) {
   switch (r) {
-    case 'SSR': return ['255,209,102', '255,110,199', '94,231,255', '255,255,255'];
-    case 'SR':  return ['255,209,102', '245,158,11', '255,244,194', '255,255,255'];
-    default:    return ['216,226,240', '255,255,255'];
+    case 'SSR': return ['255,211,126', '113,221,192', '255,240,193', '235,255,244'];
+    case 'SR':  return ['255,211,126', '213,163,81', '255,240,193'];
+    default:    return ['158,215,197', '211,238,222'];
   }
 }
 
@@ -645,8 +638,12 @@ async function showGachaFocus(node, token) {
   const card = node.el.cloneNode(true);
   card.classList.remove('is-flipped', 'is-flipping', 'is-burst-r', 'is-burst-sr', 'is-burst-ssr');
   card.classList.add('is-fast-reveal');
+  card.dataset.size = 'lg';
+  delete card.dataset.fx;
+  card.style.setProperty('--cw', '100%');
+  card.style.setProperty('--fs', '16px');
   photo.replaceChildren(card);
-  name.textContent = '— ' + node.res.card.name + ' —';
+  name.textContent = node.res.rarity + ' · ' + node.res.card.name;
   focus.dataset.rarity = node.res.rarity;
   focus.hidden = false;
   const destination = photo.getBoundingClientRect();
@@ -664,7 +661,7 @@ async function showGachaFocus(node, token) {
   return true;
 }
 
-function revealOneCard(node, isTen, effects) {
+function revealOneCard(node, isTen, effects, onImpact = false) {
   if (!node || node.revealed) return;
   node.revealed = true;
   const r = node.res.rarity;
@@ -672,8 +669,8 @@ function revealOneCard(node, isTen, effects) {
   el.dataset.rarity = r;
   const cell = node.cell;
   cell.dataset.rarity = r;
-  el.classList.toggle('is-flipping', effects);
-  el.classList.toggle('is-fast-reveal', !effects);
+  el.classList.toggle('is-flipping', effects && !onImpact);
+  el.classList.toggle('is-fast-reveal', !effects || onImpact);
   el.classList.remove('is-ordinary', 'is-flipped');
   cell.classList.add('is-revealed');
   if (!effects) return;
@@ -714,10 +711,11 @@ function playGacha(kind, results) {
 
   stage.dataset.rarity = 'R';
   stage.dataset.phase = 'meteor';
+  document.getElementById('gs-title').textContent = '星辉共鸣';
   stage.classList.add('active');
   stage.inert = false;
   stage.setAttribute('aria-hidden', 'false');
-  setGachaHint('跟随流星');
+  setGachaHint('星盘正在汇聚星辉');
   const skip = document.getElementById('gs-skip');
   if (skip) skip.hidden = false;
   if (app) app.inert = true;
@@ -781,7 +779,6 @@ function playGacha(kind, results) {
         stars: own ? own.star : 1,
         level: own ? own.level : 1,
         awake: own ? own.awake : 0,
-        style: '--fs:10px',
       });
       cell.appendChild(cardEl);
 
@@ -826,10 +823,16 @@ async function runGachaSequence(token, kind, top) {
   flightHost.hidden = false;
   stageState.flight = MeteorFlight.play(canvas, nodes.map((node) => node.el), (index) => {
     if (token !== gachaToken) return;
-    nodes[index].cell.classList.remove('is-wait');
-    nodes[index].cell.classList.add('is-landed');
-    if (!reducedMotion && (index === 0 || index === nodes.length - 1)) SFX.jellyLand();
-  });
+    const node = nodes[index];
+    node.cell.classList.remove('is-wait');
+    node.cell.classList.add('is-landed');
+    if (kind === 'ten' && !reducedMotion) {
+      if (index === 0) setGachaHint('星辉显现');
+      revealOneCard(node, true, true, true);
+    } else if (!reducedMotion && (index === 0 || index === nodes.length - 1)) {
+      SFX.jellyLand();
+    }
+  }, { rarity: top });
 
   const landed = await stageState.flight.finished;
   if (!landed || gachaToken !== token) return;
@@ -838,9 +841,19 @@ async function runGachaSequence(token, kind, top) {
   stage.dataset.phase = 'flipping';
   stage.dataset.rarity = top;
   stageState.phase = 'flipping';
-  setGachaHint('流星落定');
+  setGachaHint('星辉显现');
   if (reducedMotion) {
     finishGachaReveal(true);
+    return;
+  }
+
+  if (kind === 'ten') {
+    if (top !== 'R') {
+      if (!(await stageDelay(280, token))) return;
+      const featured = nodes.find(node => node.res.rarity === top);
+      if (!(await showGachaFocus(featured, token))) return;
+    }
+    if (await stageDelay(310, token)) finishGachaReveal(true);
     return;
   }
 
@@ -851,11 +864,6 @@ async function runGachaSequence(token, kind, top) {
     revealOneCard(node, kind === 'ten', true);
     const gap = node.res.rarity === 'SSR' ? 225 : node.res.rarity === 'SR' ? 145 : 85;
     if (!(await stageDelay(gap, token))) return;
-  }
-  if (kind === 'ten' && top !== 'R') {
-    if (!(await stageDelay(280, token))) return;
-    const featured = nodes.find(node => node.res.rarity === top);
-    if (!(await showGachaFocus(featured, token))) return;
   }
   if (await stageDelay(310, token)) finishGachaReveal(true);
 }
@@ -890,6 +898,7 @@ function finishGachaReveal(fromSequence) {
   });
 
   stage.dataset.phase = 'result';
+  document.getElementById('gs-title').textContent = '共鸣结果';
   stageState.phase = 'result';
   stageState.footEl?.classList.remove('is-hidden');
   const skip = document.getElementById('gs-skip');
@@ -1562,8 +1571,33 @@ function taskRewardHtml(r) {
   return html;
 }
 
+let taskSection = 'daily';
+function selectTaskSection(section) {
+  if (!['daily', 'goals', 'signin', 'achieve'].includes(section)) return;
+  taskSection = section;
+  const panels = { daily: 'daily-panel', goals: 'journey-goals', signin: 'signin-panel', achieve: 'achieve-panel' };
+  Object.entries(panels).forEach(([key, id]) => {
+    const panel = document.getElementById(id);
+    if (panel) panel.hidden = key !== section;
+  });
+  document.querySelectorAll('.task-segments button').forEach((button) => {
+    button.setAttribute('aria-pressed', String(button.dataset.section === section));
+  });
+}
+function taskSectionStatus(section, label) {
+  const el = document.getElementById('task-count-' + section);
+  if (el) el.textContent = label;
+}
+
 function renderTask() {
   const st = signinState();
+  const dailyReady = DAILY_TASKS.filter((t) => (state.daily.tasks[t.id] || 0) >= (t.target || 1) && !state.daily.claimed[t.id]).length;
+  const chestReadyCount = activityPoints() >= 100 && !state.daily.chest ? 1 : 0;
+  const achReady = ACHIEVEMENTS.filter((a) => !state.achievements[a.id] && achProgress(a)[0] >= achProgress(a)[1]).length;
+  taskSectionStatus('daily', dailyReady + chestReadyCount ? String(dailyReady + chestReadyCount) : '');
+  taskSectionStatus('signin', st.can ? '可领' : '已签');
+  taskSectionStatus('achieve', achReady ? String(achReady) : '');
+  selectTaskSection(taskSection);
   const signHost = document.getElementById('signin-panel');
   if (signHost) {
     const cells = SIGNIN_REWARDS.map((r) => {
@@ -1585,7 +1619,7 @@ function renderTask() {
       '<div class="glass panel">' +
         '<div class="panel-head">' +
           '<div class="panel-title"><svg><use href="#i-gift"/></svg>每日签到</div>' +
-          '<div class="panel-sub">连续签到 7 天领随机 SR</div>' +
+          '<div class="panel-sub">累计签到 7 天领随机 SR</div>' +
         '</div>' +
         '<div class="signin-grid">' + cells + '</div>' +
         '<div class="signin-foot">' +
@@ -1609,17 +1643,18 @@ function renderTask() {
       const claimed = !!state.daily.claimed[t.id];
       const btnCls = claimed ? 'btn-done' : (done ? 'btn-primary' : 'btn-ghost');
       const btnTxt = claimed ? '已领取' : (done ? '领取' : '未完成');
-      return '<div class="task-row">' +
+      return '<div class="task-row' + (done && !claimed ? ' task-ready' : '') + '">' +
         '<div class="task-ico"><svg><use href="#i-' + taskIcon(t.id) + '"/></svg></div>' +
         '<div class="task-main">' +
           '<div class="task-name">' + t.name + '<span class="task-pts">+' + t.points + ' 活跃</span></div>' +
-          '<div class="task-desc">' + t.desc + (target > 1 ? '（' + cur + '/' + target + '）' : '') + ' · ' + taskRewardHtml(t.reward) + '</div>' +
+          '<div class="task-desc">' + t.desc + '</div>' +
+          '<div class="task-meta"><span>进度 ' + cur + '/' + target + '</span><span>奖励 ' + taskRewardHtml(t.reward) + '</span></div>' +
         '</div>' +
         '<button class="btn btn-sm ' + btnCls + '" data-action="claim-task" data-task="' + t.id + '"' + ((!done || claimed) ? ' disabled' : '') + '>' + btnTxt + '</button>' +
       '</div>';
     }).join('');
     dailyHost.innerHTML =
-      '<div class="glass panel">' +
+      Journey.commissionMarkup() + '<div class="glass panel">' +
         '<div class="panel-head">' +
           '<div class="panel-title"><svg><use href="#i-task"/></svg>每日任务</div>' +
           '<div class="panel-sub">每日 0 点刷新</div>' +
@@ -1643,12 +1678,12 @@ function renderTask() {
       const claimed = !!state.achievements[a.id];
       const btnCls = claimed ? 'btn-done' : (done ? 'btn-gold' : 'btn-ghost');
       const btnTxt = claimed ? '已领取' : (done ? '领取' : '未达成');
-      return '<div class="task-row ach-row">' +
+      return '<div class="task-row ach-row' + (done && !claimed ? ' task-ready' : '') + '">' +
         '<div class="task-ico"><svg><use href="#i-crown"/></svg></div>' +
         '<div class="task-main">' +
           '<div class="task-name">' + a.name + '</div>' +
-          '<div class="task-desc">' + a.desc + ' · ' + taskRewardHtml(a.reward) + '</div>' +
-          '<div class="ach-progress">进度 ' + fmtNum(pr[0]) + ' / ' + fmtNum(pr[1]) + '</div>' +
+          '<div class="task-desc">' + a.desc + '</div>' +
+          '<div class="task-meta"><span>进度 ' + fmtNum(pr[0]) + ' / ' + fmtNum(pr[1]) + '</span><span>奖励 ' + taskRewardHtml(a.reward) + '</span></div>' +
         '</div>' +
         '<button class="btn btn-sm ' + btnCls + '" data-action="claim-ach" data-ach="' + a.id + '"' + ((!done || claimed) ? ' disabled' : '') + '>' + btnTxt + '</button>' +
       '</div>';
@@ -1800,6 +1835,9 @@ function onAction(action, el) {
     case 'go-battle': closeModal(); go('battle'); break;
     case 'go-gacha': closeModal(); go('gacha'); break;
     case 'go-task': closeModal(); go('task'); break;
+    case 'go-task-section':
+      closeModal(); go('task'); selectTaskSection(el.dataset.section);
+      break;
     case 'go-signin':
       closeModal(); go('task');
       setTimeout(() => { const p = document.getElementById('signin-panel'); if (p) p.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
@@ -1851,6 +1889,7 @@ function onAction(action, el) {
       }
       break;
     }
+    case 'task-section': selectTaskSection(el.dataset.section); SFX.tab(); break;
     case 'signin': doSignin(); break;
     case 'claim-task': claimTask(el.dataset.task); break;
     case 'claim-chest': claimChest(); break;
@@ -1860,7 +1899,9 @@ function onAction(action, el) {
     case 'journey-milestone': Journey.claimMilestone(el.dataset.goal); break;
     case 'journey-train': Journey.openTraining(); break;
     case 'journey-supply': Journey.claimSupply(); break;
+    case 'rewarded-demo': RewardedDemo.open(); break;
     case 'journey-continue': Battle.selectCampaignNext(); go('battle'); break;
+    case 'journey-commission': Journey.openCommission(); break;
     case 'close-stage': closeStage(); break;
     case 'skip-gacha': finishGachaReveal(false); break;
     case 'toggle-bgm': {

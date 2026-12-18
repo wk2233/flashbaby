@@ -5,7 +5,45 @@ const Journey = (() => {
     { id: 'firstWin', name: '第一束星光', desc: '赢下任意一场主线对决', reached: (campaign) => campaign.cleared > 0, reward: { sr: 1, starlight: 60 } },
     { id: 'grow', name: '整装待发', desc: '将任意闪光卡升至 Lv.3', reached: () => Object.values(state.owned).some((card) => card.level >= 3), reward: { starlight: 80, tickets: 1 } },
     { id: 'collect', name: '同行之约', desc: '收集 8 张不同卡牌', reached: () => ownedCount() >= 8, reward: { starlight: 120, tickets: 3 } },
+    { id: 'chapterOne', name: '晨钟归来', desc: '通关晨钟圣殿全部关卡', reached: () => CHAPTERS[0].stages.every((stage) => state.battle.cleared[stage.id]), reward: { gems: 80, starlight: 60 } },
+    { id: 'campaignDone', name: '星域见证者', desc: '通关全部主线关卡', reached: (campaign) => campaign.completed, reward: { gems: 160, tickets: 2 } },
   ];
+
+  function commission() {
+    const journey = state.journey;
+    const date = todayStr();
+    if (!CHAPTERS[0].stages.every((stage) => state.battle.cleared[stage.id])) return null;
+    if (journey.commission?.date === date) return journey.commission;
+    const cleared = STAGES.filter((stage) => state.battle.cleared[stage.id]);
+    const [year, month, day] = date.split('-').map(Number);
+    const dayNumber = Math.floor(Date.UTC(year, month - 1, day) / 86400000);
+    journey.commission = { date, stageId: cleared[dayNumber % cleared.length].id, done: false };
+    save();
+    return journey.commission;
+  }
+
+  function commissionMarkup() {
+    const daily = commission();
+    if (!daily) return '';
+    const stage = STAGES.find((item) => item.id === daily.stageId);
+    if (!stage) return '';
+    return '<section class="journey-commission"><div><b>每日巡星委托</b><p>' + stage.num + ' · ' + stage.name +
+      ' · 星辉 ×60 / 星券 ×1</p></div><button class="btn btn-sm btn-ghost" data-action="journey-commission"' +
+      (daily.done ? ' disabled' : '') + '>' + (daily.done ? '今日已完成' : '前往关卡') + '</button></section>';
+  }
+
+  function openCommission() {
+    const daily = commission();
+    if (!daily || daily.done || !Battle.selectStage(daily.stageId)) return;
+    go('battle');
+  }
+
+  function onBattleWin(stageId) {
+    const daily = commission();
+    if (!daily || daily.done || daily.stageId !== stageId) return '';
+    daily.done = true;
+    return grantReward({ starlight: 60, tickets: 1 }).join(' · ');
+  }
 
   function campaignProgress() {
     return Battle.campaignSummary();
@@ -102,7 +140,12 @@ const Journey = (() => {
     const target = document.getElementById('journey-goals');
     if (!target) return;
     const campaign = campaignProgress();
-    target.innerHTML = '<section class="journey-board"><h3>冒险里程碑</h3>' + milestones.map((goal) => {
+    const ready = (state.journey.starterClaimed ? 0 : 1) + milestones.filter((goal) => !state.journey.claimed[goal.id] && goal.reached(campaign)).length;
+    taskSectionStatus('goals', ready ? String(ready) : '');
+    target.innerHTML = '<section class="journey-board"><h3>冒险里程碑</h3>' +
+      (state.journey.starterClaimed ? '' :
+        '<div class="journey-row"><div><b>集结你的第一支队伍</b><p>领取樱雪、河童、薄荷和培养星辉。</p></div>' +
+        '<button class="btn btn-sm btn-primary" data-action="journey-starters">领取初始伙伴</button></div>') + milestones.map((goal) => {
       const claimed = state.journey.claimed[goal.id];
       const reached = goal.reached(campaign);
       return '<div class="journey-row"><div><b>' + goal.name + '</b><p>' + goal.desc +
@@ -122,6 +165,11 @@ const Journey = (() => {
         '<div class="journey-row"><div><b>星轨补给</b><p>' + rewardText(supply) + '</p></div>' +
         '<button class="btn btn-sm ' + (available ? 'btn-primary' : 'btn-ghost') +
           '" data-action="journey-supply"' + (available ? '' : ' disabled') + '>' + (available ? '领取' : '已领取') + '</button></div>' +
+        '<div class="journey-row"><div><b>激励广告 · 本地演示</b><p>自愿观看 8 秒 · 奖励 1 张星券 · 每日一次</p></div>' +
+        '<button class="btn btn-sm btn-ghost' +
+          '" data-action="rewarded-demo"' + (RewardedDemo.available() ? '' : ' disabled') + '>' +
+          (RewardedDemo.available() ? '观看演示' : '今日已领取') + '</button></div>' +
+      '</section><section class="journey-board"><h3>其他途径</h3>' +
         '<div class="journey-row"><div><b>每日单抽</b><p>' + (isDailyFreePull() ? '今日可免费抽取任一卡池 1 次' : '今日免费次数已用') + '</p></div>' +
         '<button class="btn btn-sm btn-ghost" data-action="go-gacha">去卡池</button></div>' +
         '<div class="journey-row"><div><b>对决奖励</b><p>首通领补给，重打关卡可获得星辉</p></div>' +
@@ -130,13 +178,18 @@ const Journey = (() => {
   }
 
   function openTraining() {
-    const cardId = state.mainDeck[0] || Object.keys(state.owned)[0];
-    if (!cardId) return;
+    const cardId = state.mainDeck.find((id) => state.owned[id] && CARD_MAP[id]) ||
+      Object.keys(state.owned).find((id) => CARD_MAP[id]);
+    if (!cardId) {
+      go('task');
+      return;
+    }
     go('book');
     detailTab = 'grow';
     detailGrow = 'level';
     openDetail(cardId);
   }
 
-  return { claimStarters, claimMilestone, claimSupply, hasClaimable, renderHome, renderGoals, renderSupply, openTraining };
+  return { claimStarters, claimMilestone, claimSupply, availableSupply, hasClaimable, renderHome, renderGoals, renderSupply, openTraining,
+    commissionMarkup, openCommission, onBattleWin };
 })();

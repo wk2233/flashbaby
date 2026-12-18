@@ -34,6 +34,7 @@ const CardView = (() => {
   }
 
   function registerIdle(el) {
+    if (window.matchMedia('(pointer: coarse), (prefers-reduced-motion: reduce)').matches) return;
     idleSet.add({ el, hovering: false, phase: Math.random() * 6.28 });
     if (!idleRaf) idleRaf = requestAnimationFrame(idleTick);
   }
@@ -210,12 +211,15 @@ const Fx = (() => {
 
   /* ---------------- ambient background ---------------- */
   let bg = null, bctx = null, dots = [], bw = 0, bh = 0, bdpr = 1, bgStarted = false;
+  let bgFrame = null;
   let lastBgT = 0;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   function resizeBg() {
     if (!bg || !bg.parentElement) return;
     const rect = bg.parentElement.getBoundingClientRect();
-    bdpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const mobile = window.matchMedia('(pointer: coarse)').matches;
+    bdpr = Math.min(window.devicePixelRatio || 1, mobile ? 1 : 1.5);
     bw = Math.max(1, rect.width);
     bh = Math.max(1, rect.height);
     bg.width = Math.round(bw * bdpr);
@@ -238,15 +242,27 @@ const Fx = (() => {
     };
   }
 
-  function bgLoop(t) {
-    if (!bgStarted) return;
-    requestAnimationFrame(bgLoop);
-    // Pause background particles when hidden, gacha overlay open, or in battle to prevent mobile flicker
-    if (document.hidden) return;
+  function shouldAnimateBg() {
+    if (!bgStarted || document.hidden || reducedMotion.matches) return false;
     const gStage = document.getElementById('gacha-stage');
-    if (gStage && gStage.classList.contains('active')) return;
     const appEl = document.getElementById('app');
-    if (appEl && appEl.classList.contains('in-battle-mode')) return;
+    return !gStage?.classList.contains('active') && !appEl?.classList.contains('in-battle-mode');
+  }
+
+  function syncBgAnimation() {
+    if (shouldAnimateBg()) {
+      if (bgFrame === null) bgFrame = requestAnimationFrame(bgLoop);
+      return;
+    }
+    if (bgFrame !== null) cancelAnimationFrame(bgFrame);
+    bgFrame = null;
+    if (bctx) bctx.clearRect(0, 0, bw, bh);
+  }
+
+  function bgLoop(t) {
+    bgFrame = null;
+    if (!shouldAnimateBg()) return;
+    bgFrame = requestAnimationFrame(bgLoop);
     if (t - lastBgT < 33) return;
     lastBgT = t;
 
@@ -271,11 +287,20 @@ const Fx = (() => {
     bg = document.getElementById('bg-canvas');
     if (!bg) return;
     bctx = bg.getContext('2d');
+    if (!bctx) return;
     resizeBg();
-    for (let i = 0; i < 22; i++) dots.push(newDot(true));
+    const count = window.matchMedia('(pointer: coarse)').matches ? 12 : 22;
+    for (let i = 0; i < count; i++) dots.push(newDot(true));
     bgStarted = true;
-    requestAnimationFrame(bgLoop);
     window.addEventListener('resize', resizeBg);
+    document.addEventListener('visibilitychange', syncBgAnimation);
+    reducedMotion.addEventListener('change', syncBgAnimation);
+    const observer = new MutationObserver(syncBgAnimation);
+    for (const id of ['app', 'gacha-stage']) {
+      const node = document.getElementById(id);
+      if (node) observer.observe(node, { attributes: true, attributeFilter: ['class'] });
+    }
+    syncBgAnimation();
   }
 
   /* ---------------- gacha burst ---------------- */
