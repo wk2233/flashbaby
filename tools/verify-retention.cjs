@@ -8,11 +8,12 @@ async function winBattle(page) {
   if (await page.locator('[data-action="battle-skip-dialogue"]').isVisible()) {
     await page.locator('[data-action="battle-skip-dialogue"]').click();
   }
-  const auto = page.locator('[data-action="battle-auto-tactics"]');
-  if (await auto.getAttribute('aria-pressed') === 'false') await auto.click();
   const speed = page.locator('[data-action="battle-speed"]');
-  if ((await speed.innerText()).includes('1x')) await speed.click();
+  const before = await speed.innerText();
+  await speed.click();
+  assert.notEqual(await speed.innerText(), before);
   await page.locator('[data-action="battle-orb"]').click();
+  await page.locator('[data-action="battle-buff"]').first().click();
   await page.locator('.bt-result').waitFor({ timeout: 45000 });
   assert.match(await page.locator('.bt-result-heading').innerText(), /关卡通关/);
   for (const button of await page.locator('.bt-result-actions button').all()) {
@@ -35,8 +36,8 @@ async function main() {
     page.on('response', response => { if (response.status() >= 400) failedRequests.push(response.url()); });
     await page.goto(baseURL);
     await page.locator('#boot-loader').waitFor({ state: 'detached' });
-    assert.equal(await page.locator('.lobby-primary').innerText(), '免费领飞天');
-    await page.locator('.lobby-primary').click();
+    assert.equal(await page.locator('.museum-hero .primary').innerText(), '开始寻光奇遇');
+    await page.locator('.explore-home-secondary [data-action="gallery-open-hero"]').click();
     await page.locator('[data-action="gallery-flip"]').click();
     assert.ok(await page.evaluate(() => state.owned.beauty_feitian));
     await page.locator('dialog[open] [data-action="gallery-visit"]').click();
@@ -47,10 +48,10 @@ async function main() {
     await page.locator('[data-action="gallery-flip"]').click();
     await page.locator('dialog[open] .gallery-primary').click();
     assert.ok(await page.evaluate(() => state.owned.pet_qinglin));
-    assert.equal(await page.locator('.lobby-secondary').innerText(), '领取首胜 SR');
-    await page.locator('.lobby-secondary').click();
+    assert.equal(await page.locator('.explore-home-secondary [data-action="journey-first-win"]').innerText(), '领取首胜奖励');
+    await page.locator('.explore-home-secondary [data-action="journey-first-win"]').click();
     assert.ok(await page.evaluate(() => state.journey.claimed.firstWin && ownedCount() >= 3));
-    await page.locator('.lobby-primary').click();
+    await page.locator('.explore-home-secondary [data-action="journey-continue"]').click();
     assert.equal(await page.locator('.atlas-challenge').getAttribute('data-stage'), 'c1_s2');
     await page.locator('.tab[data-page="home"]').click();
     await page.reload();
@@ -81,9 +82,11 @@ async function main() {
     await page.locator('.atlas-stars-dialog form button').click();
 
     await page.locator('.tab[data-page="home"]').click();
-    assert.ok(await page.locator('#gallery-home .journey-commission').isVisible());
+    await page.locator('.tab[data-page="task"]').click();
+    await page.locator('[data-action="task-section"][data-section="goals"]').click();
+    assert.ok(await page.locator('#journey-goals .journey-commission').isVisible());
     const target = await page.evaluate(() => state.journey.commission.stageId);
-    await page.locator('#gallery-home [data-action="journey-commission"]').click();
+    await page.locator('#journey-goals [data-action="journey-commission"]').click();
     assert.equal(await page.locator('.atlas-challenge').getAttribute('data-stage'), target);
     // Use a trained returning-player team for the commission, keeping the battle flow real.
     await page.evaluate(() => {
@@ -98,7 +101,9 @@ async function main() {
     assert.equal(await page.evaluate(() => state.tickets), ticketsBefore + 1);
     await page.reload();
     await page.locator('#boot-loader').waitFor({ state: 'detached' });
-    assert.ok(await page.locator('#gallery-home [data-action="journey-commission"]').isDisabled());
+    await page.locator('.tab[data-page="task"]').click();
+    await page.locator('[data-action="task-section"][data-section="goals"]').click();
+    assert.ok(await page.locator('#journey-goals [data-action="journey-commission"]').isDisabled());
     assert.deepEqual(errors, []);
     assert.deepEqual(failedRequests, []);
     console.log('PASS fresh onboarding, first victory, pet collection, legacy stars, cumulative sign-in, daily commission, reload');

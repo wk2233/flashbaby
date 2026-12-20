@@ -23,6 +23,9 @@
 <link rel="stylesheet" href="css/rewarded-demo.css" />
 <link rel="stylesheet" href="css/battle-portrait.css?v=20261218-ui4" />
 <link rel="stylesheet" href="css/task-refine.css?v=20261218-ui5" />
+<link rel="stylesheet" href="css/museum.css?v=20261220-museum3" />
+<link rel="stylesheet" href="css/mobile-screens.css" />
+<link rel="stylesheet" href="css/exploration.css?v=2" />
 </head>
 <body>
 
@@ -149,6 +152,7 @@
       <button class="audio-pill" id="btn-bgm-toggle" data-action="toggle-audio-quick" aria-label="开关音乐音效">
         <svg><use href="#i-music"/></svg>
       </button>
+      <button class="museum-settings-button" data-action="settings" aria-label="设置">设置</button>
     </div>
   </header>
 
@@ -214,9 +218,8 @@
       <div class="page-head compact">
         <h2>我的卡集</h2>
         <p>重复卡可用于升星 · SR/SSR 同卡可觉醒 · 出战主卡随关卡上限增加</p>
+        <div id="gallery-book"></div>
       </div>
-
-      <div id="gallery-book"></div>
 
       <div class="book-stats glass">
         <div class="bs-main">
@@ -238,10 +241,19 @@
 
     <!-- ============ TASK ============ -->
     <section class="page" id="page-task">
-      <div class="page-head compact">
-        <h2>任务日志</h2>
-        <p>查看进度，领取奖励</p>
-      </div>
+      <header class="museum-task-banner">
+        <img src="assets/webp/generated/beauty_feitian.webp" alt="" aria-hidden="true" />
+        <div class="museum-task-banner-copy">
+          <span class="museum-kicker">星光收藏馆 · 馆务档案</span>
+          <h2>任务日志</h2>
+          <div class="museum-task-summary">
+            <span id="task-banner-ready">每日可领取 0 项</span>
+            <span id="task-banner-activity">活跃 0 / 100</span>
+          </div>
+          <div class="museum-task-meter" role="progressbar" aria-label="每日活跃" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+        </div>
+        <button class="museum-task-studio" data-action="go-studio">策展 <svg><use href="#i-chevron"/></svg></button>
+      </header>
       <div class="task-segments" aria-label="任务分类">
         <button data-action="task-section" data-section="daily" aria-pressed="true">每日 <small id="task-count-daily"></small></button>
         <button data-action="task-section" data-section="goals" aria-pressed="false">里程碑 <small id="task-count-goals"></small></button>
@@ -261,16 +273,26 @@
         <p>领取每日资源并查看本地存档</p>
       </div>
       <div id="shop-content"></div>
-      <div class="shop-foot">
-        <button class="link-btn" data-action="settings">设置与关于</button>
-        <span class="link-sep"></span>
-        <button class="link-btn" data-action="reset">重置存档</button>
+
+    </section>
+
+    <!-- ============ STUDIO ============ -->
+    <section class="page" id="page-studio">
+      <div class="page-head compact">
+        <button class="museum-button" data-action="go-home">返回收藏馆</button>
+        <h2>策展展厅</h2>
+        <p>围绕每日展览主题挑选收藏，归档手记领取星辉。</p>
       </div>
+      <div id="studio-content"></div>
     </section>
 
     <!-- ============ BATTLE ============ -->
     <section class="page page-battle" id="page-battle">
       <div id="battle-root"></div>
+    </section>
+
+    <section class="page page-exploration" id="page-exploration">
+      <div id="exploration-root"></div>
     </section>
 
   </main>
@@ -337,10 +359,13 @@
 <script src="js/campaign-rules.js"></script>
 <script src="js/campaign-atlas.js"></script>
 <script src="js/meteor-flight.js"></script>
-<script src="js/game.js?v=20261218-lobby2"></script>
+<script src="js/screen-pages.js"></script>
+<script src="js/exploration.js?v=2"></script>
+<script src="js/studio.js?v=20261220-mobile1"></script>
+<script src="js/game.js?v=20261220-engagement1"></script>
 <script src="js/battle.js?v=20261218-lobby2"></script>
-<script src="js/journey.js?v=20261218-lobby2"></script>
-<script src="js/gallery.js?v=20261218-lobby4"></script>
+<script src="js/journey.js?v=20261220-mobile1"></script>
+<script src="js/gallery.js?v=20261220-engagement1"></script>
 <script src="js/rewarded-demo.js"></script>
 </body>
 </html>

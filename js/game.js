@@ -47,7 +47,9 @@ function defaultState() {
     seriesClaimed: {},
     newbieTenPullUsed: false,
     journey: { starterClaimed: false, lastSupply: '', claimed: {} },
+    exploration: ExplorationRules.defaultState(),
     gallery: Gallery.defaultState(),
+    studio: Studio.defaultState(),
     limitedEndsAt: 0,
     featuredIndex: 0,
     settings: { sound: true, bgm: true },
@@ -90,6 +92,8 @@ function migrateState(s) {
   if (!s.signin || typeof s.signin !== 'object') s.signin = { last: '', day: 0 };
   if (s.daily && typeof s.daily.freePullUsed !== 'boolean') s.daily.freePullUsed = s.daily.adPull > 0;
   s.gallery = Gallery.migrate(s.gallery);
+  s.studio = Studio.migrate(s.studio, CARD_MAP);
+  s.exploration = ExplorationRules.migrate(s.exploration);
   s.v = 5;
   return s;
 }
@@ -328,22 +332,46 @@ let currentPage = 'home';
 let currentPool = 'standard';
 
 function renderPage(page) {
+  const brand = document.querySelector('.topbar .brand');
+  if (brand) {
+    const museum = ['home', 'book', 'task', 'shop', 'studio'].includes(page);
+    brand.disabled = museum;
+    if (museum) {
+      brand.removeAttribute('data-action');
+      brand.setAttribute('aria-hidden', 'true');
+    } else {
+      brand.dataset.action = 'settings';
+      brand.removeAttribute('aria-hidden');
+    }
+  }
   switch (page) {
     case 'home': renderHome(); break;
     case 'gacha': renderGacha(); break;
     case 'book': renderBook(); break;
     case 'task': renderTask(); Journey.renderGoals(); break;
     case 'shop': Journey.renderSupply(); break;
+    case 'studio': Studio.render(); break;
+    case 'exploration': Exploration.paint(); break;
     case 'battle': if (typeof Battle !== 'undefined') Battle.render(); break;
   }
 }
 
 function refreshAll() {
+  const page = ['home', 'book', 'task', 'shop'].includes(currentPage) ? document.getElementById('page-' + currentPage) : null;
+  const active = document.activeElement;
+  const focusKey = page && active && page.contains(active) && active.dataset.action
+    ? JSON.stringify({ ...active.dataset }) : null;
   updateResBar();
   updateDots();
   updateTopAudioBtn();
   renderPage(currentPage);
   updateTimers();
+  if (focusKey && page.classList.contains('active')) {
+    const target = Array.from(page.querySelectorAll('[data-action]')).find((el) =>
+      !el.disabled && !el.closest('[hidden]') && JSON.stringify({ ...el.dataset }) === focusKey);
+    const fallback = page.querySelector('[data-action="claim-task"]:not(:disabled), [data-action="claim-ach"]:not(:disabled), .museum-button:not(:disabled)');
+    (target || fallback)?.focus({ preventScroll: true });
+  }
 }
 
 function go(page, opts = {}) {
@@ -354,9 +382,9 @@ function go(page, opts = {}) {
   currentPage = page;
   $$('.page').forEach((p) => p.classList.toggle('active', p.id === 'page-' + page));
   $$('.tab').forEach((t) => {
-    const active = t.dataset.page === page;
+    const active = t.dataset.page === (['studio', 'exploration'].includes(page) ? 'home' : page);
     t.classList.toggle('active', active);
-    if (active) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
+    if (active) t.setAttribute('aria-current', ['studio', 'exploration'].includes(page) ? 'location' : 'page'); else t.removeAttribute('aria-current');
   });
   const appEl = document.getElementById('app');
   if (appEl && page !== 'battle') appEl.classList.remove('in-battle-mode');
@@ -386,7 +414,6 @@ function renderHome() {
       nextTxt.textContent = '已达最高称号 · 万华之主';
     }
   }
-  Journey.renderHome();
 }
 
 /* ---------------- 8. GACHA (50-Pull Pity + Realistic R/SR/SSR Rates) ---------------- */
@@ -938,178 +965,127 @@ let bookTypeFilter = 'ALL';
 let detailTab = 'story';
 let detailGrow = 'level';
 
+let bookScope = 'owned';
+let bookSeries = 'ALL';
+let bookSearch = '';
+let bookSeriesView = 'cards';
+let bookFiltersOpen = false;
+
 function renderBook() {
   Gallery.renderBook();
-  const owned = ownedCount();
-  const total = CARDS.length;
-  const pct = Math.round((owned / total) * 100);
+  const owned = ownedCount(), total = CARDS.length;
   const setTxt = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
   setTxt('book-count', owned);
   setTxt('book-total', '/ ' + total + ' 已拥有');
-  setTxt('book-percent', pct + '%');
+  setTxt('book-percent', Math.round(owned / total * 100) + '%');
   setTxt('book-power', fmtNum(totalPower()));
   setTxt('book-dupes', totalDupes());
   const ring = document.getElementById('book-ring-fg');
-  if (ring) {
-    const C = 2 * Math.PI * 18;
-    ring.style.strokeDashoffset = String(C * (1 - owned / total));
-  }
+  if (ring) ring.style.strokeDashoffset = String(2 * Math.PI * 18 * (1 - owned / total));
+  const host = document.getElementById('book-filter');
+  if (!host) return;
+  const scopes = [['owned', '已收藏'], ['all', '全图鉴'], ['series', '系列']];
+  const types = [['ALL', '全类型'], ['girl', '少女'], ['boy', '男角色'], ['pet', '灵宠'], ['monster', '怪物']];
+  const rarities = [['ALL', '全稀有度'], ['R', 'R'], ['SR', 'SR'], ['SSR', 'SSR']];
+  const opts = (arr, value) => arr.map(([key, label]) => '<option value="' + key + '"' + (key === value ? ' selected' : '') + '>' + label + '</option>').join('');
+  host.innerHTML = '<div class="museum-tabs" aria-label="图鉴范围">' + scopes.map(([key, label]) =>
+    '<button data-action="book-scope" data-scope="' + key + '" aria-pressed="' + (bookScope === key) + '">' + label + '</button>').join('') +
+    '</div>' + (bookScope === 'series' ? '<div class="book-view-switch"><button class="museum-button" data-action="book-series-view" data-view="cards" aria-pressed="' + (bookSeriesView === 'cards') + '">系列卡牌</button><button class="museum-button" data-action="book-series-view" data-view="rewards" aria-pressed="' + (bookSeriesView === 'rewards') + '">羁绊奖励</button></div>' : '') +
+    '<details class="book-filter-fold"' + (bookFiltersOpen ? ' open' : '') + '><summary aria-label="筛选与搜索">筛选</summary><div class="museum-filters"><label>搜索<input id="book-search" type="search" placeholder="名称或称号" value="' +
+    Studio.escapeHtml(bookSearch) + '"></label><label>类型<select id="book-type-select">' + opts(types, bookTypeFilter) +
+    '</select></label><label>稀有度<select id="book-rarity-select">' + opts(rarities, bookFilter) +
+    '</select></label>' + (bookScope === 'series' ? '<label>系列<select id="book-series-select">' +
+    opts([['ALL', '全部系列'], ...Object.values(SERIES).map((x) => [x.id, x.name])], bookSeries) + '</select></label>' : '') +
+    '<button type="button" class="museum-button book-clear" data-action="book-clear">清空筛选</button></div>';
+  renderBookGrid();
+}
 
-  const filterHost = document.getElementById('book-filter');
-  if (filterHost) {
-    const rarities = [
-      { key: 'ALL', label: '全部(' + owned + ')' },
-      { key: 'SSR', label: 'SSR' },
-      { key: 'SR',  label: 'SR' },
-      { key: 'R',   label: 'R' },
-    ];
-    const types = [
-      { key: 'ALL', label: '全类型' },
-      { key: 'girl', label: '少女' },
-      { key: 'pet', label: '灵宠' },
-      { key: 'boy', label: '男角色' },
-      { key: 'monster', label: '怪物' },
-    ];
-    filterHost.innerHTML =
-      '<div class="bf-row">' + rarities.map((f) =>
-        '<button class="bf-pill' + (bookFilter === f.key ? ' active' : '') + '" data-action="book-filter" data-filter="' + f.key + '">' + f.label + '</button>'
-      ).join('') + '</div>' +
-      '<div class="bf-row">' + types.map((f) =>
-        '<button class="bf-pill sm' + (bookTypeFilter === f.key ? ' active' : '') + '" data-action="book-type" data-type="' + f.key + '">' + f.label + '</button>'
-      ).join('') + '</div>';
-  }
-
+function renderBookGrid() {
   const host = document.getElementById('book-series');
   if (!host) return;
   host.innerHTML = '';
-
-  const matchesFilter = (card) =>
+  const query = bookSearch.trim().toLocaleLowerCase();
+  const matches = CARDS.filter((card) =>
+    (bookScope !== 'owned' || state.owned[card.id]) &&
+    (bookScope !== 'series' || bookSeries === 'ALL' || card.series === bookSeries) &&
     (bookFilter === 'ALL' || card.rarity === bookFilter) &&
-    (bookTypeFilter === 'ALL' || card.type === bookTypeFilter);
-  const ownedCards = CARDS
-    .filter((card) => state.owned[card.id] && matchesFilter(card))
-    .sort((a, b) => {
-      const aMain = state.mainDeck.includes(a.id) ? 1 : 0;
-      const bMain = state.mainDeck.includes(b.id) ? 1 : 0;
-      if (aMain !== bMain) return bMain - aMain;
-      const rDiff = RARITY[b.rarity].order - RARITY[a.rarity].order;
-      if (rDiff !== 0) return rDiff;
-      const oa = state.owned[a.id], ob = state.owned[b.id];
-      return cardPower(b, ob.star, ob.level, ob.awake) - cardPower(a, oa.star, oa.level, oa.awake);
-    });
-
-  const colSection = document.createElement('div');
-  colSection.className = 'series-block';
-  colSection.innerHTML =
-    '<div class="series-head">' +
-      '<div class="sh-left">' +
-        '<span class="sh-dot" style="background:#7df9ff;color:#7df9ff"></span>' +
-        '<div><h3>我的闪卡合集</h3><em>MY COLLECTION · 出战主卡 ' + state.mainDeck.length + '/' + BATTLE.maxTeamSize + '</em></div>' +
-      '</div>' +
-      '<span class="bf-count">点击卡牌查看档案</span>' +
-    '</div>';
-
-  if (ownedCards.length) {
-    const grid = document.createElement('div');
-    grid.className = 'book-grid';
-    ownedCards.forEach((card) => {
-      const own = state.owned[card.id];
-      const isMain = state.mainDeck.includes(card.id);
-      const cell = document.createElement('div');
-      cell.className = 'book-cell' + (isMain ? ' is-main' : '');
-      cell.dataset.action = 'open-detail';
-      cell.dataset.card = card.id;
-      cell.appendChild(CardView.el(card, {
-        size: 'xs', lite: true, stars: own.star, level: own.level || 1, awake: own.awake || 0, isMain,
-      }));
-      if (isMain) {
-        const mTag = document.createElement('span');
-        mTag.className = 'cell-main-tag';
-        mTag.textContent = '主战';
-        cell.appendChild(mTag);
-      }
-      if ((own.dupes || 0) > 0) {
-        const dTag = document.createElement('span');
-        dTag.className = 'cell-dupe-tag';
-        dTag.textContent = '余×' + own.dupes;
-        cell.appendChild(dTag);
-      }
-      const nm = document.createElement('div');
-      nm.className = 'cell-name';
-      nm.textContent = card.name + ' · ' + CARD_ROLES[card.role].name;
-      cell.appendChild(nm);
-      grid.appendChild(cell);
-    });
-    colSection.appendChild(grid);
+    (bookTypeFilter === 'ALL' || card.type === bookTypeFilter) &&
+    (!query || (card.name + ' ' + card.title).toLocaleLowerCase().includes(query))
+  ).sort((a, b) => Number(!!state.owned[b.id]) - Number(!!state.owned[a.id]) || RARITY[b.rarity].order - RARITY[a.rarity].order);
+  const layout = ScreenPages.bookLayout(bookScope === 'series');
+  const page = ScreenPages.slice(matches, 'book', layout.size);
+  const section = document.createElement('section');
+  section.className = 'museum-panel museum-catalog';
+  section.innerHTML = '<div class="museum-section-heading"><h3>' + (bookScope === 'owned' ? '我的收藏' : '馆藏目录') +
+    '</h3><small>' + matches.length + ' 张</small>' + ScreenPages.controls(page) + '</div>';
+  if (!matches.length) {
+    const empty = document.createElement('p');
+    empty.className = 'museum-muted';
+    empty.textContent = bookScope === 'owned' && !ownedCount() ? '还没有收藏。可以先领取飞天，或前往全图鉴查看。' : '没有符合筛选条件的卡牌。';
+    const actions = document.createElement('div');
+    actions.className = 'book-empty-actions';
+    if (bookScope === 'owned' && !ownedCount()) {
+      const intro = document.createElement('div');
+      intro.className = 'book-empty';
+      intro.innerHTML = '<img src="' + CARD_MAP.beauty_feitian.img + '" alt="">';
+      intro.appendChild(empty);
+      section.appendChild(intro);
+      const claim = document.createElement('button');
+      claim.className = 'museum-button primary';
+      claim.dataset.action = 'gallery-open-hero';
+      claim.textContent = '免费领取飞天';
+      actions.appendChild(claim);
+    } else section.appendChild(empty);
+    const next = document.createElement('button');
+    next.type = 'button';
+    next.className = 'museum-button';
+    next.dataset.action = bookScope === 'owned' && !ownedCount() ? 'book-show-all' : 'book-clear';
+    next.textContent = bookScope === 'owned' && !ownedCount() ? '查看全图鉴' : '清空筛选';
+    actions.appendChild(next);
+    section.appendChild(actions);
   } else {
-    const empty = document.createElement('div');
-    empty.className = 'book-empty glass';
-    empty.innerHTML =
-      '<p>' + (owned === 0 ? '收藏展厅有一张纪念闪卡等你翻开。' : '该筛选下暂时没有已收藏的卡牌') + '</p>' +
-      (owned === 0 ? '<button class="btn btn-primary btn-sm" data-action="go-home">前往收藏展厅</button>' : '');
-    colSection.appendChild(empty);
-  }
-  host.appendChild(colSection);
-
-  const uncollected = CARDS
-    .filter((card) => !state.owned[card.id] && matchesFilter(card) && (card.type === 'girl' || card.type === 'pet'))
-    .sort((a, b) => RARITY[b.rarity].order - RARITY[a.rarity].order);
-  if (uncollected.length) {
-    const catalog = document.createElement('section');
-    catalog.className = 'series-block gallery-catalog';
-    catalog.innerHTML =
-      '<div class="series-head"><div class="sh-left"><h3>待收藏的少女与灵宠</h3></div>' +
-      '<span class="bf-count">' + uncollected.length + ' 张</span></div>';
     const grid = document.createElement('div');
-    grid.className = 'book-grid';
-    uncollected.forEach((card) => {
+    grid.className = 'museum-card-grid';
+    grid.style.setProperty('--book-columns', String(layout.cols));
+    grid.style.setProperty('--book-card-width', layout.width + 'px');
+    page.items.forEach((card) => {
+      const own = state.owned[card.id];
       const cell = document.createElement('button');
       cell.type = 'button';
-      cell.className = 'book-cell gallery-catalog-card';
-      cell.dataset.action = 'gallery-view';
+      cell.className = 'museum-card-entry';
+      cell.dataset.action = own ? 'open-detail' : 'gallery-view';
       cell.dataset.card = card.id;
-      cell.setAttribute('aria-label', '鉴赏' + card.name + '，尚未收藏');
-      cell.appendChild(CardView.el(card, { size: 'xs', lite: true, stars: 0 }));
+      cell.appendChild(CardView.el(card, { size: 'xs', lite: true, stars: own?.star || 0,
+        level: own?.level || null, awake: own?.awake || 0, isMain: state.mainDeck.includes(card.id) }));
+      const caption = document.createElement('span');
+      caption.className = 'museum-card-caption';
+      caption.textContent = card.name + ' · ' + CARD_TYPES[card.type].name + (own ? '' : ' · 未收藏');
+      cell.appendChild(caption);
       grid.appendChild(cell);
     });
-    catalog.appendChild(grid);
-    host.appendChild(catalog);
+    section.appendChild(grid);
   }
-
-  /* 系列羁绊奖励 */
-  const bonusWrap = document.createElement('div');
-  bonusWrap.className = 'series-block';
-  bonusWrap.innerHTML =
-    '<div class="series-head">' +
-      '<div class="sh-left">' +
-        '<span class="sh-dot" style="background:#ffd166;color:#ffd166"></span>' +
-        '<div><h3>系列羁绊奖励</h3><em>SERIES BONUS</em></div>' +
-      '</div>' +
-    '</div>';
-  const bonusList = document.createElement('div');
-  bonusList.className = 'book-bonus-list';
-  Object.values(SERIES).forEach((s) => {
-    const cards = seriesCards(s.id);
-    const got = seriesOwned(s.id);
-    const complete = got === cards.length;
-    const claimed = !!state.seriesClaimed[s.id];
-    let btnCls = 'series-reward';
-    let btnHtml = '集齐 ' + got + '/' + cards.length;
-    let disabled = true;
-    if (claimed) { btnCls += ' done'; btnHtml = '<svg><use href="#i-check"/></svg>已领取'; }
-    else if (complete) { btnCls += ' ready'; btnHtml = '<svg><use href="#i-gift"/></svg>领取奖励'; disabled = false; }
-    const row = document.createElement('div');
-    row.className = 'book-bonus-row glass';
-    row.innerHTML =
-      '<div class="bbr-info">' +
-        '<b>' + s.name + '</b>' +
-        '<span>' + s.desc + ' · ' + rewardText(s.reward) + '</span>' +
-      '</div>' +
-      '<button class="' + btnCls + '" data-action="claim-series" data-series="' + s.id + '"' + (disabled ? ' disabled' : '') + '>' + btnHtml + '</button>';
-    bonusList.appendChild(row);
-  });
-  bonusWrap.appendChild(bonusList);
-  host.appendChild(bonusWrap);
+  if (bookScope === 'series' && bookSeriesView === 'rewards') {
+    const rewards = document.createElement('section');
+    rewards.className = 'museum-panel museum-series-rewards';
+    rewards.innerHTML = '<div class="museum-section-heading"><h3>系列羁绊奖励</h3></div>';
+    const seriesPage = ScreenPages.slice(Object.values(SERIES).filter((s) => bookSeries === 'ALL' || s.id === bookSeries), 'series', ScreenPages.rowSize());
+    seriesPage.items.forEach((series) => {
+      const count = seriesOwned(series.id), total = seriesCards(series.id).length;
+      const claimed = !!state.seriesClaimed[series.id];
+      const row = document.createElement('div');
+      row.className = 'book-bonus-row';
+      row.innerHTML = '<div class="bbr-info"><b>' + series.name + ' · ' + count + '/' + total + '</b><span>' +
+        series.desc + ' · 奖励 ' + rewardText(series.reward) + '</span><span class="series-progress"><i style="width:' +
+        (total ? count / total * 100 : 0) + '%"></i></span></div><button class="museum-button" data-action="claim-series" data-series="' +
+        series.id + '"' + (claimed || count !== total ? ' disabled' : '') + '>' + (claimed ? '已领取' : count === total ? '领取奖励' : '未集齐') + '</button>';
+      rewards.appendChild(row);
+    });
+    rewards.insertAdjacentHTML('beforeend', ScreenPages.controls(seriesPage));
+    host.appendChild(rewards);
+  } else {
+    host.appendChild(section);
+  }
 }
 
 function claimSeries(sid) {
@@ -1346,11 +1322,13 @@ function openDetail(cardId) {
 
   const html =
     '<div class="detail-fit">' +
+      (['home', 'book', 'task', 'shop', 'studio'].includes(currentPage) ? '<div class="detail-heading"><span class="museum-kicker">馆藏档案</span><h2>卡牌详情</h2></div>' : '') +
       '<div class="detail-top">' +
         '<div class="detail-card-wrap"></div>' +
         '<div class="detail-btn-row">' +
           (canView ? '<button class="btn btn-ghost btn-sm" data-action="gallery-view" data-card="' + card.id + '">全屏鉴赏</button>' :
-            '<button class="btn btn-ghost btn-sm" data-action="flip-detail-card">翻转卡背</button>') +
+            '<button class="btn btn-ghost btn-sm" data-action="flip-detail-card">翻转卡背</button>' +
+            (currentPage === 'book' ? '<button class="btn btn-ghost btn-sm" data-action="gallery-view" data-card="' + card.id + '">全屏鉴赏</button>' : '')) +
           (own ? '<button class="btn btn-sm ' + (isMain ? 'btn-gold' : 'btn-primary') + '" data-action="toggle-main" data-card="' + card.id + '">' + (isMain ? '已设为出战主卡 ✓' : '设为出战主卡') + '</button>' : '') +
         '</div>' +
         '<div class="detail-tags-row">' +
@@ -1535,6 +1513,20 @@ function claimTask(id) {
   refreshAll();
 }
 
+function claimReadyTasks() {
+  ensureDaily();
+  const ready = DAILY_TASKS.filter((t) => (state.daily.tasks[t.id] || 0) >= (t.target || 1) && !state.daily.claimed[t.id]);
+  if (!ready.length) return;
+  const rewards = [];
+  ready.forEach((t) => {
+    state.daily.claimed[t.id] = true;
+    rewards.push(...grantReward(t.reward));
+  });
+  save(); SFX.claim();
+  toast('已领取 ' + ready.length + ' 项任务 · ' + rewards.join(' · '), 'good', 'check');
+  refreshAll();
+}
+
 function claimChest() {
   if (activityPoints() < 100 || state.daily.chest) return;
   state.daily.chest = true;
@@ -1594,6 +1586,17 @@ function renderTask() {
   const dailyReady = DAILY_TASKS.filter((t) => (state.daily.tasks[t.id] || 0) >= (t.target || 1) && !state.daily.claimed[t.id]).length;
   const chestReadyCount = activityPoints() >= 100 && !state.daily.chest ? 1 : 0;
   const achReady = ACHIEVEMENTS.filter((a) => !state.achievements[a.id] && achProgress(a)[0] >= achProgress(a)[1]).length;
+  const bannerReady = document.getElementById('task-banner-ready');
+  const bannerActivity = document.getElementById('task-banner-activity');
+  const bannerMeter = document.querySelector('.museum-task-meter');
+  const points = activityPoints();
+  if (bannerReady) bannerReady.textContent = '每日可领取 ' + (dailyReady + chestReadyCount) + ' 项';
+  if (bannerActivity) bannerActivity.textContent = '活跃 ' + points + ' / 100';
+  if (bannerMeter) {
+    const percent = Math.max(0, Math.min(100, points));
+    bannerMeter.setAttribute('aria-valuenow', String(percent));
+    bannerMeter.querySelector('i').style.width = percent + '%';
+  }
   taskSectionStatus('daily', dailyReady + chestReadyCount ? String(dailyReady + chestReadyCount) : '');
   taskSectionStatus('signin', st.can ? '可领' : '已签');
   taskSectionStatus('achieve', achReady ? String(achReady) : '');
@@ -1608,8 +1611,9 @@ function renderTask() {
       else if (r.type === 'tickets') { ico = 'i-ticket'; cls = 'tk'; num = '×' + r.amount; }
       else if (r.type === 'starlight') { ico = 'i-star4'; cls = 'st'; num = r.amount; }
       else { ico = 'i-spark'; cls = 'sr'; num = 'SR'; }
-      return '<div class="sign-cell' + (claimed ? ' claimed' : '') + (isToday ? ' today' : '') + (r.day === 7 ? ' day7' : '') + '">' +
-        '<span class="sc-day">第' + r.day + '天</span>' +
+      return '<div class="sign-cell' + (claimed ? ' claimed' : '') + (isToday ? ' today' : '') + (r.day === 7 ? ' day7' : '') + '"' +
+        (isToday ? ' aria-current="date"' : '') + '>' +
+        '<span class="sc-day">第' + r.day + '天' + (isToday ? ' · 今日' : '') + '</span>' +
         '<span class="sc-ico ' + cls + '"><svg><use href="#' + ico + '"/></svg></span>' +
         '<span class="sc-num">' + num + '</span>' +
         '<span class="sc-stamp"><svg><use href="#i-check"/></svg></span>' +
@@ -1643,30 +1647,39 @@ function renderTask() {
       const claimed = !!state.daily.claimed[t.id];
       const btnCls = claimed ? 'btn-done' : (done ? 'btn-primary' : 'btn-ghost');
       const btnTxt = claimed ? '已领取' : (done ? '领取' : '未完成');
-      return '<div class="task-row' + (done && !claimed ? ' task-ready' : '') + '">' +
+      const next = { pull: ['go-gacha', '前往卡池'], battleWin: ['journey-continue', '前往远征'],
+        star: ownedCount() ? ['journey-train', '前往培养'] : ['gallery-open-hero', '领取飞天'] }[t.id];
+      return { group: claimed ? 'claimed' : done ? 'ready' : 'progress', html: '<div class="task-row' + (done && !claimed ? ' task-ready' : '') + '">' +
         '<div class="task-ico"><svg><use href="#i-' + taskIcon(t.id) + '"/></svg></div>' +
         '<div class="task-main">' +
           '<div class="task-name">' + t.name + '<span class="task-pts">+' + t.points + ' 活跃</span></div>' +
           '<div class="task-desc">' + t.desc + '</div>' +
-          '<div class="task-meta"><span>进度 ' + cur + '/' + target + '</span><span>奖励 ' + taskRewardHtml(t.reward) + '</span></div>' +
+          '<div class="task-progress"><span>进度 ' + cur + '/' + target + '</span><i><b style="width:' + (cur / target * 100) + '%"></b></i></div>' +
+          '<div class="task-meta"><span>奖励 ' + taskRewardHtml(t.reward) + '</span></div>' +
         '</div>' +
-        '<button class="btn btn-sm ' + btnCls + '" data-action="claim-task" data-task="' + t.id + '"' + ((!done || claimed) ? ' disabled' : '') + '>' + btnTxt + '</button>' +
-      '</div>';
-    }).join('');
+        (!done && next ? '<button class="btn btn-sm btn-ghost" data-action="' + next[0] + '">' + next[1] + '</button>' :
+          '<button class="btn btn-sm ' + btnCls + '" data-action="claim-task" data-task="' + t.id + '"' + ((!done || claimed) ? ' disabled' : '') + '>' + btnTxt + '</button>') +
+      '</div>' };
+    });
+    const ordered = ['ready', 'progress', 'claimed'].flatMap((key) => rows.filter((row) => row.group === key));
+    const taskPage = ScreenPages.slice(ordered, 'daily-tasks', ScreenPages.rowSize());
+    const groups = taskPage.items.map((item) => '<section class="museum-task-group">' + item.html + '</section>').join('') +
+      ScreenPages.controls(taskPage);
     dailyHost.innerHTML =
-      Journey.commissionMarkup() + '<div class="glass panel">' +
+      '<div class="glass panel">' +
         '<div class="panel-head">' +
           '<div class="panel-title"><svg><use href="#i-task"/></svg>每日任务</div>' +
-          '<div class="panel-sub">每日 0 点刷新</div>' +
+          '<button class="museum-button" data-action="claim-ready-tasks"' + (dailyReady ? '' : ' disabled') + '>一键领取</button>' +
         '</div>' +
         '<div class="activity-row">' +
           '<div class="activity-bar"><i style="width:' + Math.min(100, pts) + '%"></i></div>' +
           '<div class="activity-num"><b>' + pts + '</b> / 100</div>' +
           '<button class="chest-btn' + (chestReady ? ' ready' : '') + (chestClaimed ? ' claimed' : '') + '" data-action="claim-chest"' + ((!chestReady || chestClaimed) ? ' disabled' : '') + '>' +
-            '<svg><use href="#i-gift"/></svg>' + (chestClaimed ? '已领取' : '活跃宝箱') +
+            '<svg><use href="#i-gift"/></svg>' + (chestClaimed ? '宝箱已领取' : chestReady ? '领取活跃宝箱' : '宝箱未解锁') +
           '</button>' +
         '</div>' +
-        '<div class="task-list">' + rows + '</div>' +
+        '<p class="museum-muted chest-reward">活跃达到 100 可领取 · ' + rewardText(DAILY_CHEST) + '</p>' +
+        '<div class="task-list">' + groups + '</div>' +
       '</div>';
   }
 
@@ -1678,23 +1691,29 @@ function renderTask() {
       const claimed = !!state.achievements[a.id];
       const btnCls = claimed ? 'btn-done' : (done ? 'btn-gold' : 'btn-ghost');
       const btnTxt = claimed ? '已领取' : (done ? '领取' : '未达成');
-      return '<div class="task-row ach-row' + (done && !claimed ? ' task-ready' : '') + '">' +
+      return { group: claimed ? 'claimed' : done ? 'ready' : 'progress', html: '<div class="task-row ach-row' + (done && !claimed ? ' task-ready' : '') + '">' +
         '<div class="task-ico"><svg><use href="#i-crown"/></svg></div>' +
         '<div class="task-main">' +
           '<div class="task-name">' + a.name + '</div>' +
           '<div class="task-desc">' + a.desc + '</div>' +
-          '<div class="task-meta"><span>进度 ' + fmtNum(pr[0]) + ' / ' + fmtNum(pr[1]) + '</span><span>奖励 ' + taskRewardHtml(a.reward) + '</span></div>' +
+          '<div class="task-progress"><span>进度 ' + fmtNum(pr[0]) + ' / ' + fmtNum(pr[1]) + '</span><i><b style="width:' +
+            Math.min(100, pr[0] / pr[1] * 100) + '%"></b></i></div>' +
+          '<div class="task-meta"><span>奖励 ' + taskRewardHtml(a.reward) + '</span></div>' +
         '</div>' +
         '<button class="btn btn-sm ' + btnCls + '" data-action="claim-ach" data-ach="' + a.id + '"' + ((!done || claimed) ? ' disabled' : '') + '>' + btnTxt + '</button>' +
-      '</div>';
-    }).join('');
+      '</div>' };
+    });
+    const ordered = ['ready', 'progress', 'claimed'].flatMap((key) => rows.filter((row) => row.group === key));
+    const achPage = ScreenPages.slice(ordered, 'achievements', ScreenPages.rowSize());
+    const groups = achPage.items.map((item) => '<section class="museum-task-group">' + item.html + '</section>').join('') +
+      ScreenPages.controls(achPage);
     achHost.innerHTML =
       '<div class="glass panel">' +
         '<div class="panel-head">' +
           '<div class="panel-title"><svg><use href="#i-crown"/></svg>成就殿堂</div>' +
           '<div class="panel-sub">永久有效</div>' +
         '</div>' +
-        '<div class="task-list">' + rows + '</div>' +
+        '<div class="task-list">' + groups + '</div>' +
       '</div>';
   }
 }
@@ -1706,6 +1725,7 @@ function openModal(html, opts = {}) {
   const root = document.getElementById('modal-root');
   if (!root) return;
   const closable = opts.closable !== false;
+  root.classList.toggle('museum-modal', ['home', 'book', 'task', 'shop', 'studio'].includes(currentPage));
   root.innerHTML =
     '<div class="modal-mask" data-action="mask-close"></div>' +
     '<div class="modal-card">' +
@@ -1728,6 +1748,7 @@ function closeModal() {
   const root = document.getElementById('modal-root');
   if (!root || !root.classList.contains('show')) return;
   root.classList.remove('show');
+  root.classList.remove('museum-modal');
   root.setAttribute('aria-hidden', 'true');
   root.innerHTML = '';
   modalState.open = false;
@@ -1790,18 +1811,20 @@ function openSettings() {
   const soundOn = state.settings.sound !== false;
   const bgmOn = state.settings.bgm !== false;
   openModal(
-    '<div class="modal-title">设置</div>' +
-    '<div class="modal-sub">闪光宝贝 · 移动端优化版 v2.0</div>' +
+    '<div class="settings-heading"><span class="museum-kicker">馆务设置</span><div class="modal-title">设置与存档</div></div>' +
+    '<div class="modal-sub">管理声音与本地游戏进度</div>' +
     '<div class="set-list">' +
+      '<h3 class="settings-section">声音</h3>' +
       '<div class="set-row"><div><b>背景音乐 (BGM)</b><span>大厅舒缓星光 / 战斗燃向旋律</span></div>' +
-        '<button class="btn btn-sm ' + (bgmOn ? 'btn-primary' : 'btn-ghost') + '" data-action="toggle-bgm">' + (bgmOn ? '已开启' : '已关闭') + '</button></div>' +
+        '<button class="btn btn-sm ' + (bgmOn ? 'btn-primary' : 'btn-ghost') + '" aria-pressed="' + bgmOn + '" data-action="toggle-bgm">' + (bgmOn ? '已开启' : '已关闭') + '</button></div>' +
       '<div class="set-row"><div><b>游戏音效 (SFX)</b><span>抽卡爆金、翻卡、战斗打击音效</span></div>' +
-        '<button class="btn btn-sm ' + (soundOn ? 'btn-primary' : 'btn-ghost') + '" data-action="toggle-sound">' + (soundOn ? '已开启' : '已关闭') + '</button></div>' +
+        '<button class="btn btn-sm ' + (soundOn ? 'btn-primary' : 'btn-ghost') + '" aria-pressed="' + soundOn + '" data-action="toggle-sound">' + (soundOn ? '已开启' : '已关闭') + '</button></div>' +
+      '<h3 class="settings-section">存档记录</h3>' +
       '<div class="set-row"><div><b>累计抽卡</b><span>所有卡池合计</span></div><b class="set-val">' + state.totalPulls + ' 次</b></div>' +
       '<div class="set-row"><div><b>SSR 保底计数</b><span>50 抽必出 SSR</span></div><b class="set-val">' + state.pity.ssr + ' / 50</b></div>' +
     '</div>' +
     '<div class="modal-actions">' +
-      '<button class="btn btn-ghost" data-action="reset">重置存档</button>' +
+      '<button class="btn btn-ghost settings-reset" data-action="reset">重置存档</button>' +
       '<button class="btn btn-primary" data-action="close-modal">完成</button>' +
     '</div>'
   );
@@ -1820,6 +1843,22 @@ function confirmReset() {
 
 /* ---------------- 14. EVENTS ---------------- */
 function onAction(action, el) {
+  if (action === 'explore-enter') { Exploration.open(); return; }
+  if (action === 'explore-library') { Exploration.openCatalog(); return; }
+  if (action && action.startsWith('explore-')) { Exploration.handle(action, el); return; }
+  if (action === 'screen-page') {
+    const key = el.dataset.key;
+    ScreenPages.set(key, el.dataset.index);
+    if (currentPage === 'book') renderBookGrid();
+    else if (currentPage === 'task') { renderTask(); Journey.renderGoals(); }
+    else if (currentPage === 'shop') Journey.renderSupply();
+    const host = document.getElementById('page-' + currentPage);
+    const candidates = host && Array.from(host.querySelectorAll('[data-action="screen-page"]')).filter((b) => b.dataset.key === key && !b.disabled);
+    (candidates?.find((b) => b.dataset.index === el.dataset.index) || candidates?.[0])?.focus({ preventScroll: true });
+    SFX.tab();
+    return;
+  }
+  if (action && action.startsWith('studio-')) { Studio.handle(action, el); return; }
   if (action && action.startsWith('gallery-')) {
     if (modalState.open) closeModal();
     Gallery.handle(action, el);
@@ -1829,18 +1868,22 @@ function onAction(action, el) {
     case 'settings': openSettings(); break;
     case 'close-modal': closeModal(); break;
     case 'mask-close': if (modalState.closable) closeModal(); break;
+    case 'supply-tab':
+      Journey.setSupplyTab(el.dataset.tab);
+      document.querySelector('[data-action="supply-tab"][data-tab="' + el.dataset.tab + '"]')?.focus({ preventScroll: true });
+      break;
     case 'go-shop': closeModal(); go('shop'); break;
     case 'go-home': closeModal(); go('home'); break;
     case 'go-book': closeModal(); go('book'); break;
     case 'go-battle': closeModal(); go('battle'); break;
     case 'go-gacha': closeModal(); go('gacha'); break;
     case 'go-task': closeModal(); go('task'); break;
+    case 'go-studio': closeModal(); go('studio'); break;
     case 'go-task-section':
       closeModal(); go('task'); selectTaskSection(el.dataset.section);
       break;
     case 'go-signin':
-      closeModal(); go('task');
-      setTimeout(() => { const p = document.getElementById('signin-panel'); if (p) p.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
+      closeModal(); go('task'); selectTaskSection('signin');
       break;
     case 'rates': openRates(); break;
     case 'history': openHistory(); break;
@@ -1849,6 +1892,24 @@ function onAction(action, el) {
       bookFilter = el.dataset.filter || 'ALL';
       SFX.tab();
       renderBook();
+      break;
+    case 'book-scope':
+      if (['owned', 'all', 'series'].includes(el.dataset.scope)) bookScope = el.dataset.scope;
+      bookSeriesView = 'cards'; ScreenPages.reset('book');
+      SFX.tab(); renderBook();
+      document.querySelector('[data-action="book-scope"][data-scope="' + bookScope + '"]')?.focus({ preventScroll: true });
+      break;
+    case 'book-series-view':
+      bookSeriesView = el.dataset.view === 'rewards' ? 'rewards' : 'cards';
+      renderBook();
+      document.querySelector('[data-action="book-series-view"][data-view="' + bookSeriesView + '"]')?.focus({ preventScroll: true });
+      break;
+    case 'book-show-all':
+    case 'book-clear':
+      if (action === 'book-show-all') bookScope = 'all';
+      bookSearch = ''; bookFilter = 'ALL'; bookTypeFilter = 'ALL'; bookSeries = 'ALL'; ScreenPages.reset('book');
+      renderBook();
+      document.getElementById('book-search')?.focus({ preventScroll: true });
       break;
     case 'book-type':
       bookTypeFilter = el.dataset.type || 'ALL';
@@ -1892,6 +1953,7 @@ function onAction(action, el) {
     case 'task-section': selectTaskSection(el.dataset.section); SFX.tab(); break;
     case 'signin': doSignin(); break;
     case 'claim-task': claimTask(el.dataset.task); break;
+    case 'claim-ready-tasks': claimReadyTasks(); break;
     case 'claim-chest': claimChest(); break;
     case 'claim-ach': claimAchievement(el.dataset.ach); break;
     case 'journey-starters': Journey.claimStarters(); break;
@@ -1946,6 +2008,28 @@ function onAction(action, el) {
 }
 
 function bindEvents() {
+  document.addEventListener('input', (e) => {
+    if (e.target.id === 'book-search') { bookSearch = e.target.value; ScreenPages.reset('book'); renderBookGrid(); }
+    if (e.target.id === 'studio-note') Studio.setDraft(e.target.value);
+  });
+  document.addEventListener('change', (e) => {
+    if (e.target.matches('[data-page-jump]')) {
+      const action = e.target.dataset.pageJump;
+      if (['screen-page', 'studio-page'].includes(action)) {
+        const key = e.target.dataset.key;
+        onAction(action, { dataset: { key, index: e.target.value } });
+        document.querySelector('[data-page-jump="' + action + '"][data-key="' + key + '"]')?.focus({ preventScroll: true });
+      }
+      return;
+    }
+    const id = e.target.id;
+    if (id === 'book-type-select') bookTypeFilter = e.target.value;
+    else if (id === 'book-rarity-select') bookFilter = e.target.value;
+    else if (id === 'book-series-select') bookSeries = e.target.value;
+    else return;
+    ScreenPages.reset('book'); ScreenPages.reset('series'); renderBookGrid();
+  });
+  document.addEventListener('toggle', (e) => { if (e.target.matches?.('.book-filter-fold')) bookFiltersOpen = e.target.open; }, true);
   document.addEventListener('click', (e) => {
     SFX.unlock();
     const t = e.target.closest('[data-action]');
@@ -2083,3 +2167,15 @@ if (document.readyState === 'loading') {
 } else {
   init();
 }
+
+// Recalculate page sizes when the available screen changes.
+let screenResizeTimer;
+window.addEventListener('resize', () => {
+  clearTimeout(screenResizeTimer);
+  screenResizeTimer = setTimeout(() => {
+    if (document.activeElement?.matches('input, textarea, select')) return;
+    if (['book', 'task', 'shop', 'studio'].includes(currentPage)) {
+      renderPage(currentPage);
+    }
+  }, 120);
+});

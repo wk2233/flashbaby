@@ -33,63 +33,43 @@ const Gallery = (() => {
     if (!target) return;
     const summary = Battle.campaignSummary();
     const preview = Battle.lobbyPreview();
-    const primaryLabel = summary.completed ? (summary.stars < summary.maxStars ? '挑战满星' : '查看远征') :
-      (summary.cleared ? '继续远征' : '开始远征');
-    const icon = (id, cls = '') => '<svg aria-hidden="true"' + (cls ? ' class="' + cls + '"' : '') +
-      '><use href="#i-' + id + '"/></svg>';
-    const supplyReady = Journey.availableSupply();
-    const signReady = signinState().can;
-    const completed = DAILY_TASKS.filter((task) => (state.daily.tasks[task.id] || 0) >= (task.target || 1));
-    const claimable = completed.filter((task) => !state.daily.claimed[task.id]).length;
-    const dailyItems = [
-      { icon: 'gift', title: '每日补给', detail: '钻石 ×60 · 星辉 ×40', status: supplyReady ? '可领取' : '已领取', action: supplyReady ? 'journey-supply' : 'go-shop' },
-      { icon: 'check', title: '每日签到', detail: '累计签到领取奖励', status: signReady ? '可签到' : '已签到', action: 'go-task-section', section: 'signin' },
-      { icon: 'task', title: '每日任务', detail: '完成任务获取活跃奖励', status: claimable ? claimable + ' 项可领' : completed.length + ' / ' + DAILY_TASKS.length, action: 'go-task-section', section: 'daily' }
-    ];
-    const dailyHtml = dailyItems.map((item) =>
-      '<button type="button" class="lobby-daily" data-action="' + item.action + '"' +
-      (item.section ? ' data-section="' + item.section + '"' : '') + '>' +
-      '<span class="lobby-daily-icon">' + icon(item.icon) + '</span>' +
-      '<span class="lobby-daily-copy"><b>' + item.title + '</b><small>' + item.detail + '</small></span>' +
-      '<span class="lobby-daily-state">' + item.status + '</span>' + icon('chevron', 'lobby-chevron') + '</button>'
-    ).join('');
-    const teamHtml = preview.team.map((member) =>
-      '<span class="lobby-team-member"><span class="lobby-avatar-wrap"><img class="lobby-avatar" src="' + member.card.img + '" alt="">' +
-      '<i class="lobby-avatar-role" style="color:' + CARD_ROLES[member.card.role].color + '">' + CARD_ROLES[member.card.role].short + '</i></span>' +
-      '<span>' + member.card.name + '</span></span>'
-    ).join('');
-    const shortcut = (name, symbol, action, id = '') =>
-      '<button type="button" class="lobby-shortcut" data-action="' + action + '"' +
-      (id ? ' data-card="' + id + '"' : '') + '>' + icon(symbol) + '<span>' + name + '</span></button>';
-    const girl = featured('girl'), companion = featured('pet');
-    target.innerHTML = '<section class="lobby-portrait" aria-label="游戏主界面">' +
-      '<div class="lobby-art"><div class="lobby-art-content">' +
-      '<div class="lobby-location">星域远征' + (summary.completed ? '' : ' · ' + preview.stage.num) + '</div>' +
-      '<h2 class="lobby-campaign">' + (summary.completed ? '远征已完成' : summary.nextName) + '</h2>' +
-      '<div class="lobby-campaign-meta">已通关 ' + summary.cleared + ' / ' + summary.total +
-      ' · 星级 ' + summary.stars + ' / ' + summary.maxStars + '</div>' +
-      '<button type="button" class="lobby-primary" data-action="journey-continue">' + primaryLabel + icon('chevron') + '</button>' +
-      '</div></div>' +
-      '<section class="lobby-team"><div class="lobby-section-head"><h3>出战阵容 <small>本关 ' + preview.slots + ' 位</small></h3>' +
-      '<button type="button" class="lobby-text-action" data-action="' +
-      (preview.trial && !state.journey.starterClaimed ? 'journey-starters' : 'go-book') + '">' +
-      (preview.trial && !state.journey.starterClaimed ? '领取伙伴' : '管理卡集') + '</button></div>' +
-      '<div class="lobby-team-list">' + teamHtml +
-      (preview.trial ? '<small class="lobby-team-note">试炼助战<br>获取伙伴后可调整阵容</small>' :
-        preview.team.length < preview.slots ? '<small class="lobby-team-note">尚有 ' + (preview.slots - preview.team.length) + ' 个空位</small>' : '') +
-      '</div></section>' +
-      '<section class="lobby-dailies"><div class="lobby-section-head"><h3>今日事项</h3><small>每日刷新</small></div>' +
-      '<div class="lobby-daily-list">' + dailyHtml + '</div></section>' +
-      '<button type="button" class="lobby-event" data-action="gallery-pair">' +
-      '<span class="lobby-event-art" aria-hidden="true"><img src="' + CARD_MAP[hero].img + '" alt=""></span>' +
-      '<span class="lobby-event-copy"><small>纪念展厅</small><b>敦煌拾光</b><em>飞天与青鳞 · 已收集 ' +
-      (Number(owns(hero)) + Number(owns(pet))) + ' / 2</em></span>' + icon('chevron', 'lobby-chevron') + '</button>' +
-      '<section class="lobby-shortcuts"><div class="lobby-section-head"><h3>快捷入口</h3></div>' +
-      '<div class="lobby-shortcut-list">' + shortcut('卡池', 'spark', 'go-gacha') +
-      shortcut('角色鉴赏', 'heart', owns(girl) ? 'gallery-view' : 'gallery-open-hero', owns(girl) ? girl : '') +
-      shortcut('灵宠鉴赏', 'star4', owns(companion) ? 'gallery-view' : 'gallery-pair', owns(companion) ? companion : '') +
-      '</div></section></section>';
+    const icon = (id) => '<svg aria-hidden="true"><use href="#i-' + id + '"/></svg>';
+    const featuredGirlId = featured('girl');
+    const heroCard = CARD_MAP[featuredGirlId];
+    const featuredPetId = owns(state.gallery.featured.pet) ? state.gallery.featured.pet :
+      CARDS.find((card) => card.type === 'pet' && owns(card.id))?.id;
+    const featuredPet = CARD_MAP[featuredPetId];
+    const title = Studio.activeTitle(state.studio).name;
+    const onboarding = !owns(hero) || !owns(pet);
+    const secondary = !owns(hero) ? ['gallery-open-hero', '免费领取飞天'] :
+      !state.gallery.visited && !owns(pet) ? ['gallery-visit', '带飞天寻访'] :
+      !owns(pet) && state.gallery.visited ? ['gallery-open-pet', '领取青鳞'] :
+      [summary.cleared > 0 && !state.journey.claimed.firstWin ? 'journey-first-win' : 'journey-continue',
+        summary.cleared > 0 && !state.journey.claimed.firstWin ? '领取首胜奖励' : summary.cleared ? '继续远征' : '开启远征'];
+    const studioNote = state.studio.notes.find((n) => n.date === todayStr());
+    const shortcut = (ico, label, action, card = '') => '<button type="button" class="museum-shortcut' + (label === '首页灵宠' ? ' museum-companion' : '') + '" data-action="' + action + '"' +
+      (card ? ' data-card="' + card + '"' : '') + '>' + icon(ico) + '<span>' + label + '</span></button>';
+    target.innerHTML = '<div class="museum-home">' +
+      '<section class="museum-hero"><div class="museum-hero-art" aria-hidden="true"><img src="' + heroCard.img + '" alt=""></div>' +
+      '<div class="museum-hero-copy"><span class="museum-kicker">闪光宝贝 · ' + title + '</span>' +
+      '<h1>寻光奇遇</h1><p>跟随飞天走进三幕故事，选择你的归途。</p>' +
+      '<div class="museum-hero-actions"><button class="museum-button primary" data-action="explore-enter">' + Exploration.homeLabel() + icon('chevron') + '</button>' +
+      '<button class="museum-button explore-home-library" data-action="explore-library">结局 ' + Exploration.count() + ' / 6</button></div></div>' +
+      '<button class="museum-hero-profile" data-action="' + (owns(featuredGirlId) ? 'gallery-view' : 'gallery-open-hero') + '"' +
+      (owns(featuredGirlId) ? ' data-card="' + featuredGirlId + '"' : '') + ' aria-label="查看首页角色">' + icon('heart') + '</button></section>' +
+      '<section class="museum-home-status explore-home-secondary" aria-label="主线与伙伴入口"><div><span class="museum-kicker">主线 ' + preview.stage.num + ' · ' + preview.stage.name + '</span>' +
+      '<div class="explore-home-links">' + (onboarding ? '<button class="museum-button" data-action="' + secondary[0] + '">' + secondary[1] + '</button>' : '') +
+      '<button class="museum-button" data-action="' + (summary.cleared > 0 && !state.journey.claimed.firstWin ? 'journey-first-win' : 'journey-continue') + '">' +
+      (summary.cleared > 0 && !state.journey.claimed.firstWin ? '领取首胜奖励' : summary.cleared ? '继续远征' : '开启第一战') + '</button></div></div>' +
+      '<span>' + (!state.battle.cleared[preview.stage.id] ? '首通 星辉 +' + preview.stage.reward.starlight : '星级 ' + summary.stars + ' / ' + summary.maxStars) + '</span></section>' +
+      '<section class="museum-home-entry"><div class="museum-section-heading"><h2>馆内入口</h2><small>收藏 ' + ownedCount() + ' / ' + CARDS.length + '</small></div>' +
+      '<div class="museum-shortcuts">' + shortcut('task', studioNote ? '策展手记' : '策展展厅', 'go-studio') +
+      shortcut('star4', '敦煌拾光', 'gallery-pair') +
+      shortcut('heart', '首页灵宠', featuredPet ? 'gallery-view' : 'gallery-pair', featuredPet?.id || '') +
+      shortcut('check', '每日签到', 'go-task-section') .replace('data-action="go-task-section"', 'data-action="go-task-section" data-section="signin"') +
+      shortcut('gift', '每日补给', Journey.availableSupply() ? 'journey-supply' : 'go-shop') + '</div></section></div>';
   }
+
   function renderBook() {
     const target = document.getElementById('gallery-book');
     if (!target) return;
@@ -161,7 +141,8 @@ const Gallery = (() => {
     const card = CARD_MAP[view.id];
     dialog.className = 'gallery-view' + (paired ? ' gallery-view--paired' : '') +
       (reveal && view.id === pet ? ' gallery-view--pet' : '') +
-      (reveal && !back ? ' gallery-view--revealed' : '');
+      (reveal && !back ? ' gallery-view--revealed' : '') +
+      (['home', 'book', 'task', 'shop', 'studio'].includes(currentPage) ? ' museum-dialog' : '');
     let title = paired ? '敦煌拾光 · 专属同框' : back ? '纪念闪卡' : card.name;
     let actions;
     let story = '';
@@ -190,6 +171,7 @@ const Gallery = (() => {
       } else if (!owns(view.id)) {
         actions += '<button class="gallery-primary" data-action="gallery-source" data-card="' + view.id + '">查看获取途径</button>';
       }
+      actions += '<button class="gallery-secondary" data-action="gallery-detail" data-card="' + view.id + '">查看档案</button>';
     }
     dialog.innerHTML = '<div class="gallery-view-top"><span>' + title + '</span>' +
       '<button type="button" class="gallery-secondary" data-action="gallery-close" aria-label="关闭鉴赏">关闭</button></div>' +
@@ -217,12 +199,16 @@ const Gallery = (() => {
       case 'gallery-close': close(); break;
       case 'gallery-view': {
         const card = CARD_MAP[el.dataset.card];
-        if (card && ['girl', 'pet'].includes(card.type)) open({ kind: 'view', id: card.id });
+      if (card) open({ kind: 'view', id: card.id });
         break;
       }
       case 'gallery-pair': open({ kind: 'pair', id: hero }); break;
       case 'gallery-source':
         go('gacha');
+        break;
+      case 'gallery-detail':
+        close();
+        openDetail(el.dataset.card);
         break;
       case 'gallery-feature-pair':
         if (!owns(hero) || !owns(pet)) break;

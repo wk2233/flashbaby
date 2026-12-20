@@ -51,18 +51,18 @@ async function main() {
           for (const stage of STAGES) {
             Battle.onAction('battle-stage', { dataset: { stage: stage.id } });
             if (Battle._screen() === 'dialogue') Battle.onAction('battle-skip-dialogue', {});
-            for (const phase of ['ready', 'waiting']) {
-              if (phase === 'waiting') {
-                Battle._get().phase = 'waiting';
-                Battle.render();
-              }
+            for (const phase of ['ready', 'selecting']) {
+              if (phase === 'selecting') Battle.onAction('battle-orb', {});
               const dock = rect('.bt-player-dock');
               const orb = rect('.bt-orb');
               const chess = rect('.bt-chessboard');
-              const badTactics = phase === 'waiting' &&
-                (rect('.bt-tactics').top < chess.top - 2 || rect('.bt-tactics').bottom > chess.bottom + 2);
-              if (dock.bottom > innerHeight - 34 || orb.bottom > innerHeight - 34 ||
-                  dock.left < 0 || dock.right > innerWidth || badTactics) issues.push(stage.id + ' ' + phase);
+              const badTactics = phase === 'selecting' &&
+                (rect('.bt-buff-picker').top < chess.top - 2 || rect('.bt-buff-picker').bottom > chess.bottom + 2);
+              const picker = phase === 'selecting' ? rect('.bt-buff-picker') : null;
+              if ((phase === 'ready' && (dock.bottom > innerHeight - 34 || orb.bottom > innerHeight - 34 ||
+                  dock.left < 0 || dock.right > innerWidth)) ||
+                  (picker && (picker.top < 44 || picker.bottom > innerHeight - 34)) ||
+                  badTactics) issues.push(stage.id + ' ' + phase);
             }
             Battle.onAction('battle-quit', {});
           }

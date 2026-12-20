@@ -99,7 +99,7 @@ const Journey = (() => {
     const items = grantReward(supply);
     save();
     SFX.claim();
-    toast(items.join(' · '), 'good', 'gift');
+    toast('今日星轨补给已领取 · ' + items.join(' · '), 'good', 'gift');
     refreshAll();
   }
 
@@ -142,39 +142,60 @@ const Journey = (() => {
     const campaign = campaignProgress();
     const ready = (state.journey.starterClaimed ? 0 : 1) + milestones.filter((goal) => !state.journey.claimed[goal.id] && goal.reached(campaign)).length;
     taskSectionStatus('goals', ready ? String(ready) : '');
-    target.innerHTML = '<section class="journey-board"><h3>冒险里程碑</h3>' +
-      (state.journey.starterClaimed ? '' :
-        '<div class="journey-row"><div><b>集结你的第一支队伍</b><p>领取樱雪、河童、薄荷和培养星辉。</p></div>' +
-        '<button class="btn btn-sm btn-primary" data-action="journey-starters">领取初始伙伴</button></div>') + milestones.map((goal) => {
+    const rows = [];
+    const commission = commissionMarkup();
+    if (commission) rows.push(commission);
+    if (!state.journey.starterClaimed) rows.push(
+      '<div class="journey-row"><div><b>集结你的第一支队伍</b><p>领取樱雪、河童、薄荷和培养星辉。</p></div>' +
+      '<button class="btn btn-sm btn-primary" data-action="journey-starters">领取初始伙伴</button></div>');
+    milestones.forEach((goal) => {
       const claimed = state.journey.claimed[goal.id];
       const reached = goal.reached(campaign);
-      return '<div class="journey-row"><div><b>' + goal.name + '</b><p>' + goal.desc +
+      rows.push('<div class="journey-row"><div><b>' + goal.name + '</b><p>' + goal.desc +
         '</p><span>' + rewardText(goal.reward) + '</span></div>' +
         '<button class="btn btn-sm ' + (reached && !claimed ? 'btn-primary' : 'btn-ghost') +
           '" data-action="journey-milestone" data-goal="' + goal.id + '"' + (claimed || !reached ? ' disabled' : '') + '>' +
-          (claimed ? '已领取' : (reached ? '领取' : '未达成')) + '</button></div>';
-    }).join('') + '</section>';
+          (claimed ? '已领取' : reached ? '领取' : '未达成') + '</button></div>');
+    });
+    const page = ScreenPages.slice(rows, 'goals', ScreenPages.rowSize());
+    target.innerHTML = '<section class="journey-board"><div class="journey-board-heading"><h3>冒险里程碑</h3>' +
+      '<p>完成远征与收藏目标，领取对应奖励。</p></div>' + page.items.join('') + ScreenPages.controls(page) + '</section>';
   }
 
+  let supplyTab = 'daily';
+  function setSupplyTab(tab) {
+    if (['daily', 'other', 'save'].includes(tab)) supplyTab = tab;
+    renderSupply();
+  }
   function renderSupply() {
     const target = document.getElementById('shop-content');
     if (!target) return;
     const available = availableSupply();
-    target.innerHTML =
-      '<section class="journey-board"><h3>每日补给</h3>' +
-        '<div class="journey-row"><div><b>星轨补给</b><p>' + rewardText(supply) + '</p></div>' +
-        '<button class="btn btn-sm ' + (available ? 'btn-primary' : 'btn-ghost') +
-          '" data-action="journey-supply"' + (available ? '' : ' disabled') + '>' + (available ? '领取' : '已领取') + '</button></div>' +
-        '<div class="journey-row"><div><b>激励广告 · 本地演示</b><p>自愿观看 8 秒 · 奖励 1 张星券 · 每日一次</p></div>' +
-        '<button class="btn btn-sm btn-ghost' +
-          '" data-action="rewarded-demo"' + (RewardedDemo.available() ? '' : ' disabled') + '>' +
-          (RewardedDemo.available() ? '观看演示' : '今日已领取') + '</button></div>' +
-      '</section><section class="journey-board"><h3>其他途径</h3>' +
-        '<div class="journey-row"><div><b>每日单抽</b><p>' + (isDailyFreePull() ? '今日可免费抽取任一卡池 1 次' : '今日免费次数已用') + '</p></div>' +
-        '<button class="btn btn-sm btn-ghost" data-action="go-gacha">去卡池</button></div>' +
-        '<div class="journey-row"><div><b>对决奖励</b><p>首通领补给，重打关卡可获得星辉</p></div>' +
-        '<button class="btn btn-sm btn-ghost" data-action="go-battle">去对决</button></div>' +
-      '</section>';
+    const ad = RewardedDemo.available();
+    const tabs = [['daily', '每日补给'], ['other', '其他途径'], ['save', '存档']].map(([id, label]) =>
+      '<button data-action="supply-tab" data-tab="' + id + '" aria-pressed="' + (supplyTab === id) + '">' + label + '</button>').join('');
+    let body;
+    if (supplyTab === 'daily') {
+      body = '<section class="supply-feature"><div><span class="museum-kicker">每日领取</span><h3>星轨补给</h3>' +
+        '<p>' + (available ? '为收藏与培养准备的每日资源。' : '今日补给已领取，明日可再次领取。') + '</p>' +
+        '<div class="supply-amounts"><span>钻石 ×60</span><span>星辉 ×40</span></div></div>' +
+        '<button class="museum-button primary" data-action="journey-supply"' + (available ? '' : ' disabled') + '>' +
+        (available ? '领取今日补给' : '今日已领取') + '</button></section>';
+    } else if (supplyTab === 'other') {
+      body = '<section class="supply-more"><div class="supply-grid">' +
+        '<article><div><span class="museum-kicker">每日一次</span><h4>免费单抽</h4><p>' +
+        (isDailyFreePull() ? '今日可免费抽取任一卡池 1 次。' : '今日免费次数已用。') +
+        '</p></div><button class="museum-button" data-action="go-gacha">前往卡池</button></article>' +
+        '<article><div><span class="museum-kicker">自愿观看</span><h4>激励广告 · 本地演示</h4><p>观看 8 秒，领取 1 张星券，每日一次。</p></div>' +
+        '<button class="museum-button" data-action="rewarded-demo"' + (ad ? '' : ' disabled') + '>' + (ad ? '观看演示' : '今日已领取') + '</button></article>' +
+        '<article><div><span class="museum-kicker">远征奖励</span><h4>星光对决</h4><p>首通领取补给，重打关卡可获得星辉。</p></div>' +
+        '<button class="museum-button" data-action="go-battle">前往对决</button></article></div></section>';
+    } else {
+      body = '<section class="supply-more"><div class="supply-grid">' +
+        '<article><div><h4>设置与关于</h4><p>调整音乐、音效和游戏设置。</p></div><button class="museum-button" data-action="settings">打开设置</button></article>' +
+        '<article><div><h4>重置存档</h4><p>清除本地游戏进度。</p></div><button class="museum-button" data-action="reset">重置存档</button></article></div></section>';
+    }
+    target.innerHTML = '<div class="museum-tabs supply-tabs">' + tabs + '</div>' + body;
   }
 
   function openTraining() {
@@ -190,6 +211,6 @@ const Journey = (() => {
     openDetail(cardId);
   }
 
-  return { claimStarters, claimMilestone, claimSupply, availableSupply, hasClaimable, renderHome, renderGoals, renderSupply, openTraining,
+  return { claimStarters, claimMilestone, claimSupply, availableSupply, hasClaimable, renderHome, renderGoals, renderSupply, setSupplyTab, openTraining,
     commissionMarkup, openCommission, onBattleWin };
 })();
