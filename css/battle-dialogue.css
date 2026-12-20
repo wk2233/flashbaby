@@ -1,0 +1,56 @@
+.bt-dialogue-screen .bt-dialogue-stage {
+  display:flex; flex-direction:column; justify-content:space-between;
+  background:linear-gradient(180deg,#14101c55,#17132199 65%,#211b15f5),
+    var(--chapter-scene) var(--scene-position, center) / cover;
+  border:1px solid var(--ui-border, #927748); border-radius:16px; overflow:hidden;
+  cursor:pointer;
+}
+.bt-dialogue-screen .bt-dialogue-cast {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
+  grid-template-areas:"player enemy"; align-items:center;
+  flex:1; min-height:0; padding:clamp(10px, 3vw, 30px); gap:clamp(8px, 3vw, 36px);
+}
+.bt-dialogue-screen .dlg-corner {
+  position:static; max-width:100%; opacity:1; display:flex; flex-direction:column;
+  align-items:center; justify-content:center; gap:8px; min-width:0; min-height:0;
+}
+.bt-dialogue-screen .dlg-enemy { grid-area:enemy; }
+.bt-dialogue-screen .dlg-player { grid-area:player; }
+.bt-dialogue-screen .dlg-corner::before {
+  content:"我方"; color:#d7c49e; font-size:11px; letter-spacing:.14em;
+  border-bottom:1px solid #b89a5866; padding:0 10px 4px;
+}
+.bt-dialogue-screen .dlg-enemy::before { content:"敌方"; }
+.bt-dialogue-screen .dlg-corner .dlg-cards {
+  display:flex; flex-wrap:wrap; gap:6px; max-width:100%; align-items:center; justify-content:center;
+}
+.bt-dialogue-screen .dlg-card { width:clamp(58px, 15vw, 102px); flex:none; }
+.bt-dialogue-screen .dlg-card img {
+  width:100%; max-height:clamp(58px, 19dvh, 150px); object-fit:cover;
+  border:1px solid #a68856; border-radius:7px;
+}
+.bt-dialogue-screen .dlg-card figcaption {
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:10px;
+}
+.bt-dialogue-screen .is-dim .dlg-cards { opacity:.58; }
+.bt-dialogue-screen .is-speaking .dlg-card img {
+  border-color:#e8c982; box-shadow:0 0 0 2px #d2a85c55, 0 4px 14px #0008;
+}
+.bt-dialogue-screen .bt-dialogue-box {
+  width:100%; flex:none; padding:clamp(12px, 2vw, 22px);
+  border-top:1px solid #b5965e; border-radius:0;
+  background:linear-gradient(160deg,#302638f5,#1b171bf9 65%,#211b15fa);
+  box-shadow:inset 0 2px 0 #d2aa5822; cursor:default;
+}
+.bt-dialogue-screen .bdb-head { display:flex; align-items:center; gap:8px; }
+.bt-dialogue-screen .bdb-name { color:#f2d397; font-size:16px; }
+.bt-dialogue-screen .bdb-title { color:#d3c4db; background:#392e42; border:1px solid #8d709766; }
+.bt-dialogue-screen .bdb-step { color:#cbb897; }
+.bt-dialogue-screen .bdb-text { color:#f5eee5; font-size:clamp(14px, 2vw, 18px); line-height:1.6; min-height:3.2em; }
+.bt-dialogue-screen .bdb-next-pill {
+  height:38px !important; padding:0 16px !important; border-radius:6px !important;
+  background:linear-gradient(160deg,#5b4733,#382a24); border:1px solid #c2a069; color:#fff0ce;
+}
+.bt-dialogue-screen .bdb-next-pill svg { width:14px; height:14px; }
+.bt-dialogue-screen .bdb-dots i.on { background:#e6c382; }
+.bt-dialogue-screen button:focus-visible { outline:2px solid #f2d397; outline-offset:3px; }

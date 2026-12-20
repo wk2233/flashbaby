@@ -1,0 +1,74 @@
+#page-task, #page-shop { color: #eee9df; }
+#page-task [hidden] { display: none !important; }
+#page-task .page-head, #page-shop .page-head { padding: 4px 2px 14px; }
+#page-task .page-head h2, #page-shop .page-head h2 { font-size: 22px; }
+#page-task .page-head p, #page-shop .page-head p { color: #aeb3c0; }
+#page-task .task-segments {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-bottom: 1px solid #454958; margin-bottom: 14px;
+}
+#page-task .task-segments button {
+  min-height: 44px; padding: 6px 2px; border: 0; border-bottom: 2px solid transparent;
+  border-radius: 0; background: transparent; color: #aeb3c0; font: inherit; font-size: 13px; cursor: pointer;
+}
+#page-task .task-segments button[aria-pressed="true"] { color: #f4d4a0; border-bottom-color: #dfb777; font-weight: 700; }
+#page-task .task-segments small { font-size: 10px; color: #eac58b; }
+#page-task .task-segments small:empty { display: none; }
+#page-task .glass.panel, #page-task .journey-board, #page-task .journey-commission,
+#page-shop .journey-board {
+  background: #202635; border: 0; border-radius: 0; box-shadow: none;
+  padding: 14px; margin: 0 0 12px;
+}
+#page-task .panel-head { margin-bottom: 10px; }
+#page-task .panel-title, #page-task .journey-board h3, #page-shop .journey-board h3 {
+  font-size: 16px; color: #f0e7d8; font-weight: 700;
+}
+#page-task .panel-sub { color: #aeb3c0; }
+#page-task .activity-row { flex-wrap: wrap; padding: 10px 0; border-block: 1px solid #3b4252; }
+#page-task .activity-bar { min-width: 65px; height: 5px; border-radius: 0; background: #394152; }
+#page-task .activity-bar i { background: #d9af72; border-radius: 0; }
+#page-task .task-list { gap: 0; }
+#page-task .task-row {
+  display: flex; align-items: center; gap: 10px; padding: 12px 0;
+  border: 0; border-bottom: 1px solid #383f4d; border-radius: 0; background: transparent;
+}
+#page-task .task-row:last-child { border-bottom: 0; padding-bottom: 2px; }
+#page-task .task-ico { width: 28px; height: 28px; border-radius: 0; background: transparent; color: #d8b784; }
+#page-task .task-name { font-size: 15px; color: #f1eadd; flex-wrap: wrap; }
+#page-task .task-pts { background: transparent; padding: 0; color: #d7b17a; font-size: 10px; }
+#page-task .task-desc, #page-task .ach-progress { color: #adb4c3; font-size: 11px; line-height: 1.45; }
+#page-task .task-meta { display: flex; flex-wrap: wrap; gap: 3px 12px; margin-top: 5px; color: #bac1ce; font-size: 11px; }
+#page-task .task-reward { color: #e2bf88; }
+#page-task .btn, #page-task .chest-btn, #page-shop .btn {
+  border-radius: 3px; background: #30394a; border: 1px solid #485268;
+  color: #e6e9ef; box-shadow: none; flex-shrink: 0;
+}
+#page-task .btn-primary, #page-task .btn-gold, #page-task .chest-btn.ready, #page-shop .btn-primary {
+  background: #e1bd84; border-color: #e1bd84; color: #302719;
+}
+#page-task button:disabled, #page-shop button:disabled { opacity: .48; cursor: default; }
+#page-task button:focus-visible, #page-shop button:focus-visible { outline: 2px solid #e8c487; outline-offset: 2px; }
+#page-task .journey-row, #page-task .signin-foot, #page-shop .journey-row { border-color: #3b4252; }
+#page-task .journey-row span, #page-shop .journey-row span { color: #e2bf88; }
+#page-task .sign-cell { border-radius: 2px; background: #282f3e; border-color: #3b4252; }
+#page-task .sign-cell.today { background: #39332b; border-color: #d9af72; }
+#page-task .sc-ico, #page-task .sc-ico.tk, #page-task .sc-ico.st, #page-task .sc-ico.sr { color: #d8b784; }
+#page-task .sc-stamp { border-radius: 2px; color: #b0b6c0; }
+#page-shop .journey-row, #page-task .journey-row { padding: 12px 0; gap: 12px; }
+#page-shop .journey-row b, #page-task .journey-row b { font-size: 14px; color: #eee9df; }
+#page-shop .journey-row p, #page-task .journey-row p { color: #aeb3c0; margin-top: 3px; }
+#page-task .btn, #page-task .chest-btn, #page-shop .btn {
+  min-height: 44px;
+}
+#page-shop .shop-foot .link-btn {
+  min-height: 44px; padding: 6px 10px; border: 0; border-radius: 0;
+  background: transparent; color: #b9c1cf; font: inherit; font-size: 13px;
+}
+#page-shop .shop-foot .link-sep { background: #454958; }
+@media (max-width: 420px) {
+  #page-task .glass.panel, #page-task .journey-board, #page-task .journey-commission, #page-shop .journey-board { padding: 10px; }
+  #page-task .task-row { gap: 7px; }
+  #page-task .task-ico { width: 22px; height: 22px; }
+  #page-task .btn-sm, #page-shop .btn-sm { padding-inline: 8px; }
+  #page-task .signin-foot { flex-wrap: wrap; }
+}

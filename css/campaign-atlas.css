@@ -1,0 +1,432 @@
+/* GamRef · Honkai Star Rail map, screen cmvh12tv1011zglfytpo39tab */
+.campaign-atlas, .battle-stage, .bt-dialogue-screen, .bt-lineup-screen, .bt-result-card {
+  --gr-stage-w:1334px;
+  --gr-stage-h:750px;
+  --gr-mask-bg:rgba(0,0,0,.6);
+  --gr-board-bg:#211B15;
+  --gr-primary-btn:#5B4733;
+  --gr-secondary-btn:#100F10;
+  --gr-text-title:#FFFFFF;
+  --gr-text-body:#0C0C0F;
+  --gr-highlight:#FFD700;
+  --gr-radius-board:30px;
+  --gr-radius-card:15px;
+  --gr-radius-button:20px;
+  --gr-gap:20px;
+  --gr-padding:40px;
+  --atlas-gold:#f2d397;
+  --atlas-muted:#b5bdd0;
+}
+
+.campaign-atlas {
+  display:flex;
+  flex-direction:column;
+  gap:16px;
+  padding:8px 0 28px;
+  color:var(--gr-text-title);
+}
+:is(.campaign-atlas, .battle-stage, .bt-dialogue-screen)[data-chapter="ch1"] {
+  --chapter-scene:url("../assets/gamref/campaign/chapter-1.webp");
+}
+:is(.campaign-atlas, .battle-stage, .bt-dialogue-screen)[data-chapter="ch2"] {
+  --chapter-scene:url("../assets/gamref/campaign/chapter-2.webp");
+}
+:is(.campaign-atlas, .battle-stage, .bt-dialogue-screen)[data-chapter="ch3"] {
+  --chapter-scene:url("../assets/gamref/campaign/chapter-3.webp");
+}
+:is(.campaign-atlas, .battle-stage, .bt-dialogue-screen)[data-chapter="ch4"] {
+  --chapter-scene:url("../assets/gamref/campaign/chapter-4.webp");
+}
+:is(.campaign-atlas, .battle-stage, .bt-dialogue-screen)[data-stage-index="1"] { --scene-position:20% 50%; }
+:is(.campaign-atlas, .battle-stage, .bt-dialogue-screen)[data-stage-index="2"] { --scene-position:45% 50%; }
+:is(.campaign-atlas, .battle-stage, .bt-dialogue-screen)[data-stage-index="3"] { --scene-position:70% 50%; }
+:is(.campaign-atlas, .battle-stage, .bt-dialogue-screen)[data-stage-index="4"] { --scene-position:90% 50%; }
+.atlas-header, .atlas-overall, .atlas-map-heading, .atlas-ch-progress,
+.atlas-supply, .atlas-team, .atlas-reward, .atlas-map-footer {
+  display:flex;
+  align-items:center;
+}
+.atlas-header, .atlas-map-heading, .atlas-map-footer { justify-content:space-between; gap:12px; }
+.atlas-heading {
+  position:relative;
+  padding:7px 12px 7px 17px;
+  border-left:2px solid #c5a36a;
+  background:linear-gradient(90deg,#493a2c80,transparent);
+}
+.atlas-heading span, .atlas-map-heading small, .atlas-kicker {
+  display:block;
+  font:700 10px/1.4 var(--font-num);
+  letter-spacing:.18em;
+  color:var(--atlas-gold);
+}
+.atlas-heading h2 { font-size:clamp(22px, 4vw, 34px); letter-spacing:.1em; line-height:1.2; }
+.atlas-overall { gap:8px; }
+.atlas-icon { width:40px; height:40px; flex:none; object-fit:contain; }
+.atlas-overall b, .atlas-overall small { display:block; }
+.atlas-overall b { font-size:16px; }
+.atlas-overall small, .atlas-ch-progress, .atlas-map-footer { font-size:11px; color:var(--atlas-muted); }
+.atlas-meter {
+  position:relative;
+  display:block;
+  width:100%;
+  height:12px;
+  border:1px solid #9b8054;
+  border-radius:6px;
+  background:#17151b;
+}
+.atlas-meter i {
+  position:absolute;
+  inset:0;
+  clip-path:inset(0 calc(100% - var(--fill)) 0 0);
+  border-radius:5px;
+  background:linear-gradient(180deg,#f2d59a,#a8763c);
+}
+.atlas-meter.is-violet i { background:linear-gradient(180deg,#d8bafa,#8464b3); }
+.atlas-chapters {
+  display:grid;
+  grid-template-columns:repeat(4, minmax(0, 1fr));
+  gap:8px;
+}
+.atlas-tab {
+  min-height:58px;
+  padding:8px 12px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  text-align:left;
+  color:#fff3d7;
+}
+.atlas-tab.is-locked { color:#d3d2d5; }
+.atlas-tab.is-active.is-locked { box-shadow:inset 0 0 0 1px #d9b674; border-radius:18px; }
+.atlas-tab-num { color:var(--atlas-gold); font:800 18px Georgia, serif; }
+.atlas-tab b, .atlas-tab small { display:block; }
+.atlas-tab b { font-size:clamp(11px, 2vw, 17px); white-space:nowrap; }
+.atlas-tab small { color:#d4c5ad; font-size:10px; margin-top:2px; }
+.atlas-content {
+  display:grid;
+  grid-template-columns:minmax(0, 1.9fr) minmax(275px, .95fr);
+  gap:16px;
+  align-items:start;
+}
+.atlas-map, .atlas-brief {
+  border:1px solid #a68856;
+  border-radius:var(--gr-radius-board);
+  overflow:hidden;
+  background:var(--gr-board-bg);
+  box-shadow:0 14px 32px #0006, inset 0 0 0 3px #d0b16c18;
+}
+.atlas-map {
+  position:relative;
+  isolation:isolate;
+  background:#10121d;
+}
+.atlas-map::before {
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:-2;
+  background:var(--chapter-scene) var(--scene-position, center) / cover;
+}
+.atlas-map::after {
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  pointer-events:none;
+  background:linear-gradient(180deg, #100f19e8 0%, #0e10184d 34%, #0e101867 68%, #100f19eb 100%);
+}
+.atlas-map-heading { padding:20px 20px 0; }
+.atlas-map-heading h3, .atlas-brief h3 { font-size:clamp(21px, 3vw, 30px); line-height:1.25; }
+.atlas-ch-progress {
+  display:grid;
+  grid-template-columns:26px auto;
+  gap:0 6px;
+  color:#f8e5bc;
+  font-weight:700;
+}
+.atlas-ch-progress .atlas-icon { width:26px; height:26px; }
+.atlas-ch-progress .atlas-meter { grid-column:1 / -1; }
+.atlas-map-area { position:relative; height:clamp(275px, 35vw, 410px); }
+.atlas-map-area > svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+.atlas-route { fill:none; stroke-width:3; vector-effect:non-scaling-stroke; }
+.atlas-route.is-done { stroke:#bdaafc; filter:drop-shadow(0 0 5px #a78bfa); }
+.atlas-route.is-open { stroke:#f2d397; stroke-dasharray:7 5; filter:drop-shadow(0 0 4px #f2d397); }
+.atlas-route.is-locked { stroke:#8e8593; stroke-dasharray:3 7; opacity:.65; }
+.atlas-node {
+  --node-size:clamp(57px, 7vw, 84px);
+  position:absolute;
+  left:var(--x);
+  top:var(--y);
+  width:var(--node-size);
+  transform:translate(-50%, calc(var(--node-size) / -2));
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  color:white;
+}
+.atlas-node-art {
+  position:relative;
+  width:var(--node-size);
+  height:var(--node-size);
+  border-radius:50%;
+  border:2px solid #c7a96e;
+  box-shadow:0 0 0 3px #2d231d, 0 5px 16px #0009;
+  background:#171728;
+}
+.atlas-node-art img { width:100%; height:100%; border-radius:50%; object-fit:cover; }
+.atlas-node-art i {
+  position:absolute;
+  right:-5px;
+  bottom:-3px;
+  width:21px;
+  height:21px;
+  display:grid;
+  place-items:center;
+  border-radius:50%;
+  background:#211b15;
+  color:var(--atlas-gold);
+  border:1px solid #c7a96e;
+  font:800 11px/1 var(--font);
+}
+.atlas-node.is-selected .atlas-node-art { border-color:#ffdf83; box-shadow:0 0 0 4px #f6cf6666, 0 0 24px #e5b85caa; }
+.atlas-node.is-boss .atlas-node-art { border-width:3px; }
+.atlas-node.is-locked:not(.is-selected) .atlas-node-art img { filter:grayscale(.85) brightness(.65); }
+.atlas-node-label {
+  width:clamp(69px, 10vw, 116px);
+  margin-top:6px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  text-shadow:0 1px 5px #000, 0 1px 2px #000;
+}
+.atlas-node-label small { color:#f5dda4; font:700 10px var(--font-num); }
+.atlas-node-label b { font-size:clamp(10px, 1.4vw, 15px); line-height:1.25; }
+.atlas-node-label em { color:#ffdf87; font-size:10px; margin-top:2px; }
+.atlas-node.is-locked .atlas-node-label em { color:#c5bdc7; }
+.atlas-map-footer { padding:0 20px 18px; color:#e0cfaa; }
+.atlas-map-footer span:last-child {
+  padding:5px 10px;
+  border:1px solid #a6885677;
+  border-radius:6px;
+  background:#211b15e8;
+  color:#fff0c8;
+}
+.atlas-supply { gap:8px; padding:0 18px 14px; color:var(--atlas-gold); font-size:13px; }
+.atlas-supply .atlas-icon { width:30px; height:30px; }
+.atlas-supply button { padding:7px 12px; background:#5b4733; border:1px solid #bfa06a; border-radius:12px; }
+.atlas-brief { background:linear-gradient(165deg, #242033, #16151c 70%, var(--gr-board-bg)); }
+.atlas-brief-art {
+  height:150px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  position:relative;
+  background:linear-gradient(90deg, #171526aa, #17152622, #171526aa),
+    var(--chapter-scene) var(--scene-position, center) / cover;
+  border-bottom:1px solid #a68856;
+}
+.atlas-back-map { display:none; }
+.atlas-brief-art img {
+  position:relative;
+  z-index:1;
+  width:105px;
+  height:126px;
+  object-fit:cover;
+  border:2px solid #d8b876;
+  border-radius:12px;
+  box-shadow:0 6px 20px #0008;
+}
+.atlas-brief-art::before {
+  content:"";
+  position:absolute;
+  width:174px;
+  height:140px;
+  background:url("../assets/gamref/campaign/panel-2.webp") center / contain no-repeat;
+}
+.atlas-brief-art span {
+  position:absolute;
+  bottom:7px;
+  right:10px;
+  color:#fff0c8;
+  background:#211b15e8;
+  border:1px solid #a68856;
+  border-radius:10px;
+  padding:3px 8px;
+  font-size:10px;
+}
+.atlas-brief-body { display:flex; flex-direction:column; gap:9px; padding:16px; }
+.atlas-lore, .atlas-rule span, .atlas-foes, .atlas-rating, .atlas-reward small, .atlas-team {
+  color:var(--atlas-muted);
+  font-size:12px;
+  line-height:1.55;
+}
+.atlas-rule {
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+  background:#100f10a8;
+  border-left:2px solid #a78bfa;
+  border-radius:4px 10px 10px 4px;
+  padding:7px 10px;
+}
+.atlas-rule b { color:#d7c4ff; font-size:12px; }
+.atlas-rule.is-boss { border-color:var(--atlas-gold); }
+.atlas-rule.is-boss b { color:var(--atlas-gold); }
+.atlas-foes { display:flex; flex-direction:column; gap:2px; }
+.atlas-team { justify-content:space-between; gap:6px; }
+.atlas-team > div { display:flex; gap:3px; }
+.atlas-team img { width:25px; height:33px; object-fit:cover; border:1px solid #a68856; border-radius:4px; }
+.atlas-rating { padding-top:5px; border-top:1px solid #a6885644; }
+.atlas-rating b { color:#ffda7f; }
+.atlas-reward { gap:7px; color:var(--atlas-gold); font-size:13px; }
+.atlas-reward .atlas-icon { width:38px; height:38px; }
+.atlas-reward small { display:block; }
+.atlas-reward small .atlas-currency-icon { width:16px; height:16px; display:inline-block; vertical-align:middle; }
+.atlas-challenge {
+  min-height:48px;
+  width:100%;
+  color:#fff1d0;
+  font-weight:900;
+  font-size:16px;
+  letter-spacing:.08em;
+}
+.atlas-challenge:disabled { color:#d3d2d5; cursor:not-allowed; }
+.campaign-atlas button:focus-visible, .bt-tactics button:focus-visible {
+  outline:2px solid #fff0ba;
+  outline-offset:3px;
+}
+
+/* The same chapter artwork and colors continue through briefing and combat. */
+.bt-dialogue-stage, .battle-stage .bt-board {
+  background:
+    linear-gradient(180deg, #11101bd9, #11101b99 45%, #11101bec),
+    var(--chapter-scene) var(--scene-position, center) / cover;
+  border-color:#a6885688;
+}
+.bt-dialogue-stage { border-radius:18px; overflow:hidden; }
+.battle-stage .bt-chessboard { border-color:#bda16a66; background:#15131aa8; }
+.bt-tactic-toggle, .bt-turn, .bt-back { border-color:#a6885688; }
+.bt-tactics {
+  border-color:#c6a66b;
+  background:linear-gradient(155deg, #282137, #18151b);
+}
+.bt-tactics button { border-color:#a6885688; background:#302738; }
+.bt-tactics button[data-tactic="attack"] b { color:#ffb899; }
+.bt-tactics button[data-tactic="guard"] b { color:#a5e5ff; }
+.bt-tactics button[data-tactic="recover"] b { color:#dcc3ff; }
+.bt-tactics button:hover { border-color:#f2d397; background:#43334c; }
+.bt-result-card {
+  background:linear-gradient(160deg, #2b2439e8, #211b15f5),
+    url("../assets/gamref/campaign/scene-1.webp") center / cover;
+  border:1px solid #a68856;
+}
+.bt-result-card { max-height:calc(100dvh - 40px); overflow:auto; }
+.bt-result-mvp {
+  display:flex;
+  align-items:center;
+  gap:9px;
+  margin-top:12px;
+  padding:8px;
+  text-align:left;
+  border:1px solid #a6885655;
+  border-radius:12px;
+  background:#100f1088;
+}
+.bt-result-mvp img { width:42px; height:54px; object-fit:cover; border:1px solid #a68856; border-radius:7px; }
+.bt-result-mvp b, .bt-result-mvp small { display:block; }
+.bt-result-mvp b { color:#f5dfac; font-size:13px; }
+.bt-result-mvp small { color:#b5bdd0; font-size:10px; margin-top:3px; }
+.bt-reward-row span { display:flex; align-items:center; gap:5px; }
+.bt-reward-row img { width:24px; height:24px; object-fit:contain; }
+.bt-result-card .bt-result-stars { font-size:36px; }
+.bt-result-actions .bt-btn:not(.ghost) {
+  color:#fff1d0;
+}
+.bt-result-stars { color:#ffda7f; }
+.bt-result-heading { margin-top:8px; color:#f5dfac; font-size:22px; font-weight:900; letter-spacing:.1em; }
+.bt-result-criteria { display:flex; justify-content:center; flex-wrap:wrap; gap:8px; color:#e0cfaa; font-size:11px; }
+.bt-rule-banner {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  flex:none;
+  padding:6px 10px;
+  border:1px solid #a6885666;
+  border-radius:10px;
+  background:#211b15cc;
+  font-size:11px;
+  line-height:1.35;
+  color:#d9cbb1;
+}
+.bt-rule-banner b { color:#f2d397; flex:none; }
+.bt-rule-notice { overflow:hidden; text-overflow:ellipsis; }
+
+@media (min-width:800px) {
+  #app:has(#page-battle.active) {
+    width:min(100%, 1120px);
+    max-width:1120px;
+    height:100dvh;
+    border-radius:0;
+  }
+  #app:has(#page-battle.active) #pages { padding-left:24px; padding-right:24px; padding-top:12px; }
+  #app:has(#page-battle.active) .topbar { padding-left:24px; padding-right:24px; }
+  #app:has(#page-battle.active) .tabbar { left:24px; right:24px; }
+  .battle-stage, .bt-dialogue-screen, .bt-lineup-screen { max-width:960px; }
+  .battle-stage .bt-enemy-row { gap:24px; }
+  .battle-stage .bt-player-dock { column-gap:14px; }
+}
+@media (max-width:799px) {
+  .atlas-content { grid-template-columns:minmax(0, 1fr); gap:10px; }
+  .campaign-atlas { gap:10px; }
+  .atlas-map-area { height:250px; }
+  .atlas-tab { min-height:48px; padding:4px; gap:3px; }
+  .atlas-tab-num { font-size:12px; }
+  .atlas-tab small { font-size:8px; }
+  .atlas-chapters { gap:3px; }
+  .atlas-heading { padding:8px 12px 8px 30px; }
+  .atlas-overall .atlas-icon { width:27px; height:27px; }
+  .atlas-overall b { font-size:13px; }
+  .atlas-overall small { font-size:9px; }
+  .atlas-map-heading { padding:12px 13px 0; }
+  .atlas-map-footer { padding:0 13px 10px; }
+  .atlas-brief-art { height:100px; }
+  .atlas-brief-art img { width:66px; height:84px; }
+  .atlas-brief-body { padding:12px; gap:7px; }
+  .atlas-back-map {
+    display:block;
+    width:100%;
+    padding:10px;
+    color:#f2d397;
+    background:#211b15;
+    text-align:left;
+    font-size:13px;
+  }
+  .battle-stage.is-fighting .bt-player-dock {
+    grid-template-columns:minmax(0, 1fr) 76px;
+    grid-template-areas:"cards cards" "hp orb" "skills orb";
+    gap:6px;
+  }
+  .battle-stage.is-fighting .bt-orb { width:72px; height:72px; }
+  .battle-stage.is-fighting .bt-orb-face { width:54px; height:54px; }
+  .battle-stage.is-fighting .orb-hp { font-size:13px; }
+  .battle-stage.is-fighting .orb-sh, .battle-stage.is-fighting .orb-en { font-size:9px; }
+  .battle-stage.is-fighting .bt-hud-skills { min-width:0; }
+  .battle-stage.is-fighting .bsk-row { gap:4px; }
+  .battle-stage.is-fighting .bt-skill-btn { min-height:42px; }
+}
+@media (max-width:600px) {
+  .atlas-chapters { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:5px; }
+  .atlas-tab { min-height:46px; gap:6px; }
+  .atlas-tab-num { font-size:15px; }
+  .atlas-tab b { font-size:13px; }
+  .atlas-tab small { font-size:9px; }
+}
+@media (max-width:380px) {
+  .atlas-node { --node-size:49px; }
+  .atlas-node-label { width:64px; }
+  .atlas-map-area { height:230px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .atlas-node, .atlas-tab, .atlas-challenge { transition:none; }
+}

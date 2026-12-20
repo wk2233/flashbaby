@@ -1,0 +1,44 @@
+.rewarded-demo {
+  box-sizing: border-box;
+  width: min(90vw, 380px);
+  max-height: calc(100dvh - max(16px, var(--safe-top)) - max(16px, var(--safe-bottom)));
+  overflow: auto;
+  padding: 16px;
+  border: 1px solid var(--p-line);
+  border-radius: 18px;
+  background: var(--p-panel);
+  color: var(--p-ink);
+}
+.rewarded-demo::backdrop { background: rgb(8 14 24 / 75%); }
+.rewarded-demo h2 { margin: 0 0 8px; font-size: 1.2rem; }
+.rewarded-demo p { margin: 8px 0; line-height: 1.5; color: var(--p-muted); }
+.rewarded-demo-art {
+  position: relative;
+  display: flex;
+  height: clamp(125px, 28dvh, 220px);
+  overflow: hidden;
+  border: 1px solid var(--p-line);
+  border-radius: 12px;
+  background: var(--p-bg);
+}
+.rewarded-demo-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 30%;
+}
+.rewarded-demo-art[data-scene="0"] .demo-pet,
+.rewarded-demo-art[data-scene="1"] .demo-hero { display: none; }
+.rewarded-demo-art[data-scene="2"] img { width: 50%; }
+.demo-caption {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 16px 10px 8px;
+  background: linear-gradient(transparent, #101923ef);
+  color: var(--p-accent);
+  font-weight: 700;
+}
+.rewarded-demo progress { width: 100%; accent-color: var(--p-accent); margin-top: 10px; }
+.rewarded-demo-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.rewarded-demo-actions button { min-height: 44px; padding: 8px 12px; }

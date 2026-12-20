@@ -1,0 +1,195 @@
+/* Keep the battle controls inside the available portrait viewport. */
+#app:has(#page-battle.active).in-battle-mode #pages {
+  padding: 6px var(--p-right) max(8px, var(--safe-bottom)) var(--p-left);
+  overflow: hidden;
+}
+#battle-root .battle-stage {
+  --ally-width: clamp(56px, calc(19dvh - 15px), 140px);
+  --enemy-height: clamp(68px, calc(17dvh - 10px), 148px);
+  --orb-size: clamp(56px, 9dvh, 76px);
+  gap: 5px;
+}
+#battle-root .bt-board { min-height: 0; padding: 6px; gap: 4px; }
+#battle-root .bt-enemy-row { gap: 5px; }
+#battle-root .bt-enemy-row .bt-enemy-card { min-width: 0; }
+#battle-root .bt-enemy-row .be-frame { height: var(--enemy-height); }
+#battle-root .bt-enemy-row[data-count="3"] .bt-enemy-card { max-width: 31%; }
+#battle-root .bt-enemy-row[data-count="4"] .bt-enemy-card { max-width: 23%; }
+#battle-root .bt-enemy-row[data-count="5"] .bt-enemy-card { max-width: 18%; }
+#battle-root .bt-player-cards { padding: 0 2px 4px; min-height: 0; }
+#battle-root .bt-player-cards[data-count] .bt-ally-slot {
+  transform: none;
+  margin: 0 -2px;
+}
+#battle-root .bt-player-cards[data-count] .bt-ally-slot .card {
+  --cw: var(--ally-width);
+  --rad: 9px;
+  --fs: 10px;
+}
+#battle-root .bt-player-cards[data-count="2"] .card { --ally-width: min(38vw, clamp(56px, calc(19dvh - 15px), 140px)); }
+#battle-root .bt-player-cards[data-count="3"] .card { --ally-width: min(29vw, clamp(56px, calc(19dvh - 15px), 120px)); }
+#battle-root .bt-player-cards[data-count="4"] .card { --ally-width: min(23vw, clamp(50px, calc(17dvh - 12px), 96px)); }
+#battle-root .bt-player-cards[data-count="5"] .card { --ally-width: min(19vw, clamp(44px, calc(15dvh - 10px), 78px)); }
+#battle-root .bt-hud-hp, #battle-root .bt-hud-skills { padding: 5px; }
+#battle-root .bt-chessboard:has(.bt-buff-picker:not([hidden])) { min-height: 180px; }
+#battle-root .lu-confirm {
+  flex: 0 0 44px;
+  width: 100%;
+  height: 44px !important;
+  min-height: 44px;
+  border-radius: 10px !important;
+  letter-spacing: 0;
+}
+#battle-root .bt-dialogue-screen .bdb-next-pill { height: 44px !important; }
+@media (min-height: 651px) and (max-height: 760px) {
+  #app:has(#page-battle.active).in-battle-mode .topbar { height: calc(44px + var(--safe-top)); }
+  #battle-root .battle-stage {
+    --ally-width: 94px;
+    --enemy-height: 72px;
+    --orb-size: 64px;
+  }
+  #battle-root .battle-stage.is-fighting .bt-player-cards[data-count] .card { --ally-width: min(20vw, 70px); }
+  #battle-root .bt-rule-notice { display: none; }
+  #battle-root .bt-enemy-row .be-tag { display: none; }
+  #battle-root .bt-hud-hp, #battle-root .bt-hud-skills { padding: 4px; gap: 3px; }
+  #battle-root .bt-hud-skills .bsk-ico { display: none; }
+}
+@media (max-height: 650px) {
+  #app:has(#page-battle.active).in-battle-mode .topbar { height: calc(44px + var(--safe-top)); }
+  #battle-root .battle-stage {
+    --ally-width: 72px;
+    --enemy-height: 50px;
+    --orb-size: 56px;
+  }
+  #battle-root .battle-stage.is-fighting { --ally-width: 54px; }
+  #battle-root .battle-stage.is-fighting .bt-player-cards[data-count] .card { --ally-width: 54px; }
+  #battle-root .bt-board { padding: 4px; gap: 3px; }
+  #battle-root .bt-enemy-row .be-tag { display: none; }
+  #battle-root .is-fighting .bt-orb-caption { margin-top: 1px; font-size: 8px; line-height: 1; }
+  #battle-root .bt-chessboard { min-height: 34px; }
+  #battle-root .bt-chessboard:has(.bt-buff-picker:not([hidden])) { min-height: 150px; }
+  #battle-root .bt-rule-notice { display: none; }
+  #battle-root .bt-player-cards { padding-bottom: 2px; }
+  #battle-root .bt-hud-hp, #battle-root .bt-hud-skills { padding: 3px; gap: 2px; }
+  #battle-root .bt-skill-btn { padding: 2px 1px; min-height: 32px; }
+  #battle-root .bt-hud-skills .bsk-ico { display: none; }
+  #battle-root .bt-hud-skills .bsk-row { gap: 2px; }
+}
+
+#battle-root .battle-stage:has(.bt-buff-picker:not([hidden])) { --enemy-height: 80px; }
+#battle-root .battle-stage:has(.bt-buff-picker:not([hidden])) .bt-player-cards[data-count] .card {
+  --ally-width: min(23vw, 82px);
+}
+#battle-root .battle-stage:has(.bt-buff-picker:not([hidden])) .bt-player-cards:is([data-count="4"], [data-count="5"]) .card {
+  --ally-width: min(17vw, 70px);
+}
+@media (max-height: 650px) {
+  #battle-root .battle-stage:has(.bt-buff-picker:not([hidden])) { --enemy-height: 50px; }
+  #battle-root .battle-stage:has(.bt-buff-picker:not([hidden])) .bt-player-cards[data-count] .card {
+    --ally-width: min(17vw, 54px);
+  }
+}
+
+/* The controls share a bottom edge, with the round action in the middle. */
+#battle-root .battle-stage:is(.is-ready, .is-fighting) .bt-player-dock {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  padding-top: 3px;
+}
+#battle-root .bt-ready-cap { display: none; text-align: center; }
+#battle-root .is-ready .bt-ready-cap { display: block; }
+#battle-root .is-ready .bt-ready-tools { display: flex; margin: 0; }
+#battle-root .bt-ready-tools { display: none; }
+#battle-root .battle-stage.is-fighting .bt-player-hud {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+#battle-root .battle-stage.is-fighting :is(.bt-hud-hp, .bt-hud-skills, .bt-orb-wrap) {
+  grid-area: auto;
+}
+#battle-root .bt-control-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--orb-size) minmax(0, 1fr);
+  align-items: end;
+  gap: 5px;
+}
+#battle-root .bt-control-side, #battle-root .bt-side-skills {
+  display: flex;
+  align-items: end;
+  gap: 4px;
+  min-width: 0;
+}
+#battle-root .bt-control-left { justify-content: flex-start; }
+#battle-root .bt-control-right { justify-content: flex-end; }
+#battle-root .bt-side-skills { flex: 1 1 0; }
+#battle-root .is-ready .bt-side-skills { display: none; }
+#battle-root .bt-control-bar :is(.bt-skill-btn, .bt-turn, .bt-lineup-open) {
+  width: auto;
+  min-width: 0;
+  height: 46px;
+  min-height: 44px;
+  margin: 0;
+  padding: 2px 4px;
+  border-radius: 6px;
+  box-shadow: none;
+}
+#battle-root .bt-control-bar .bt-skill-btn { flex: 1 1 0; }
+#battle-root .bt-control-bar .bt-turn {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  font-size: 11px;
+  min-width: 44px;
+}
+#battle-root .bt-control-bar .bt-lineup-open { min-width: 48px; }
+#battle-root .bt-turn small, #battle-root .bt-lineup-open span { font-size: 9px; }
+#battle-root .bt-control-bar .bt-turn svg { width: 12px; height: 12px; color: var(--p-accent); }
+#battle-root .bt-control-bar .bt-skill-btn.is-queued {
+  border-color: var(--p-accent);
+  box-shadow: none;
+}
+#battle-root .bt-control-bar .bt-orb-wrap { margin: 0; padding: 0; }
+#battle-root .bt-control-bar .bt-orb-caption { display: none; }
+#battle-root .battle-stage:is(.is-ready, .is-fighting) .bt-orb {
+  width: var(--orb-size);
+  height: var(--orb-size);
+  border: 1px solid #b79865;
+  border-radius: 50%;
+  background: #24313f;
+  box-shadow: none;
+}
+#battle-root .battle-stage:is(.is-ready, .is-fighting) .bt-orb-face {
+  width: calc(var(--orb-size) * .74);
+  height: calc(var(--orb-size) * .74);
+  border: 1px solid #435467;
+  border-radius: 50%;
+  background: #303e4c;
+}
+#battle-root .is-ready .bt-orb-face { background: #e1bd84 !important; border-color: #e1bd84 !important; }
+#battle-root .orb-go {
+  background: none;
+  color: #302719;
+  font-size: 15px;
+  letter-spacing: 0;
+  -webkit-text-fill-color: currentColor;
+}
+#battle-root .orb-charge, #battle-root .orb-spent {
+  color: var(--p-ink);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+#battle-root .orb-ult { margin: 1px 0 0; font-size: 9px; letter-spacing: 0; }
+#battle-root .bt-orb-progress { stroke: #d9b477; }
+@media (max-width: 360px) {
+  #battle-root .bt-control-bar { gap: 3px; }
+  #battle-root .bt-control-side, #battle-root .bt-side-skills { gap: 2px; }
+  #battle-root .bt-control-bar :is(.bt-skill-btn, .bt-turn, .bt-lineup-open) { padding-inline: 2px; }
+  #battle-root .bsk-name { font-size: 9px; }
+}

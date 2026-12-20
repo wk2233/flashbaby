@@ -1,0 +1,73 @@
+.bt-board .bt-chess-grid {
+  background:
+    repeating-linear-gradient(45deg, transparent 0 29px, #d9b77713 30px 31px, transparent 32px 60px),
+    repeating-linear-gradient(-45deg, transparent 0 29px, #d9b77713 30px 31px, transparent 32px 60px);
+}
+.bt-board .bt-chess-seal { border: 1px solid #d9b7772b; }
+.bt-board .bt-chessboard:has(.bt-buff-picker:not([hidden])) {
+  min-height: 180px;
+  padding: 5px 8px;
+}
+.bt-chessboard:has(.bt-buff-picker:not([hidden])) :is(.bt-status-pill, .bt-enemy-intent) { display: none; }
+.bt-buff-picker[hidden], .bt-buff-status[hidden] { display: none !important; }
+.bt-buff-picker {
+  position: relative;
+  z-index: 3;
+  width: min(100%, 420px);
+  display: grid;
+  gap: 4px;
+  color: var(--p-ink);
+}
+.bt-buff-heading { display: flex; align-items: center; justify-content: space-between; }
+.bt-buff-heading strong { font-size: 14px; }
+.bt-buff-time { color: var(--p-accent); font-size: 12px; font-variant-numeric: tabular-nums; }
+.bt-buff-progress { height: 3px; background: #344352; overflow: hidden; }
+.bt-buff-progress i { display: block; width: 100%; height: 100%; background: #d9b477; transition: width .1s linear; }
+.bt-buff-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.bt-buff-options button {
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 0;
+  background: transparent;
+  color: var(--p-ink);
+  font: inherit;
+  cursor: pointer;
+}
+.bt-buff-disc {
+  --disc-size: clamp(42px, 7dvh, 58px);
+  width: var(--disc-size);
+  height: var(--disc-size);
+  flex: 0 0 var(--disc-size);
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  border: 1px solid #637587;
+  border-radius: 50%;
+  background: #263746;
+  color: #e7c68e;
+}
+.bt-buff-disc svg { width: 25px; height: 25px; }
+.bt-buff-options [data-buff="guard"] .bt-buff-disc { color: #9ccadd; }
+.bt-buff-options [data-buff="recover"] .bt-buff-disc { color: #c4b0e0; }
+.bt-buff-options .is-suggested .bt-buff-disc { border: 2px solid #e5bf82; box-shadow: 0 0 0 2px #e5bf8240; }
+.bt-buff-options button b { font-size: 13px; }
+.bt-buff-options button small { color: #bdc7d1; font-size: 10px; line-height: 1.25; text-align: center; }
+.bt-buff-default { visibility: hidden; font-size: 9px; color: var(--p-accent); font-style: normal; }
+.bt-buff-options .is-suggested .bt-buff-default { visibility: visible; }
+.bt-buff-options button:focus-visible { outline: 2px solid var(--p-accent); outline-offset: 0; }
+.bt-buff-note { text-align: center; font-size: 10px; color: #b5c1ca; }
+.bt-buff-status { color: var(--p-accent); font-size: 10px; }
+@media (max-height: 650px) {
+  .bt-board .bt-chessboard:has(.bt-buff-picker:not([hidden])) { min-height: 140px; }
+  .bt-buff-picker { gap: 2px; }
+  .bt-buff-disc { --disc-size: 42px; }
+  .bt-buff-note { font-size: 9px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bt-buff-progress i { transition: none; }
+}
